@@ -847,6 +847,14 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
       <div class="section-title">📖 QPS Literacy Hub — Practice Checks <a href="https://mroteacher.com/behind-the-qps/" target="behind-the-qps" rel="noopener" style="font-size:.8em;margin-left:8px;">📗 Behind the QPS</a></div>
       <p style="color:var(--muted);font-weight:600;margin:-4px 0 12px;">A <b>Check</b> is the 10-question quiz at the end of a stop or level. Two Checks at 80% or better = a stop or level passed: the student moves on by themselves. <b>Finished — test them</b> lists the phonics stops each student passed that you still need to test: ✓ Tested clears it, ↩ Back sends them back to it. A finished reading course (Maze, Words in context) just says 🎉 Finished — they keep going to the next one.</p>
       <p class="qps-key" style="font-weight:600;margin:-6px 0 12px;"><span class="status-pill retry">↻ Retry next</span> = their newest Check was under 80% (Maze: under its goal): they practice, then take another Check.</p>
+      <!-- 📍 Right now (Marcos 11/30: "yes add right now to qps"): everyone on the hub today — the stop or course and its
+           step, the question they are on, a ✓/✗ box per answer in their Check or round, what they missed -->
+      <div class="heatmap-wrap" id="qpsLiveWrap" style="display:none;">
+        <div class="section-title">📍 Right Now
+          <span style="font-size:.72rem;color:var(--muted);font-weight:700;" id="qpsLiveSubtitle"></span>
+        </div>
+        <div id="qpsLiveBody"></div>
+      </div>
       <div id="qpsFlags"></div>
       <div class="table-wrap" id="qpsGrid" style="overflow-x:auto;"></div>
     </div>
@@ -1225,6 +1233,7 @@ const GAME_LABELS = {
   'lab-pv3': '🧪 Lab PV3 — Thousands',
   'lab-pv4': '🧪 Lab PV4 — Compare Numbers',
   'qps-steps': '📖 QPS — steps and stars (any device)',   // 11/11: the hub's own record, not a game
+  'qps-live': '📖 QPS — 📍 Right Now (one row per student)',   // 11/30: where each student is now, not a game
   'lab-pv5': '🧪 Lab PV5 — Rename Numbers',
   'lab-pv6': '🧪 Lab PV6 — Times 10',
   'lab-pv7': '🧪 Lab PV7 — Times 100',
@@ -2439,6 +2448,7 @@ async function renderQps() {
   const el = document.getElementById('qpsGrid');
   await loadQpsTracks();
   if (currentView !== 'qps') return;
+  renderRightNow(dashData[QPS_LIVE_TAB] || [], QPS_LIVE_AT);   // 📍 who is on the hub now (11/30)
   const names = [...STUDENT_ROSTER];
   Object.keys(dashData).filter(g => isQpsStop(g) || isQpsComp(g)).forEach(g => (dashData[g] || []).forEach(st => { if (!names.includes(st.name)) names.push(st.name); }));
   const order = id => id === 'comp' ? 98 : id == null ? 99 : ['1','2','3','4','5','6','7','8','9a','9b','9c','10'].indexOf(id);
@@ -4048,7 +4058,7 @@ const HOME_EARLY_DAYS = new Set([
 ]);
 // Tabs that are bookkeeping, not practice: assignment lists, progress copies, the Lab's setup, the tests
 // Mr. O gives in person, and written answers (their test's own row is the session)
-const HOME_SKIP = new Set(['facts-assign', 'atq-assign', 'lab-progress', 'lab-seed', 'qps-progress', 'qps-levels', 'qps-tests', 'qps-steps']);
+const HOME_SKIP = new Set(['facts-assign', 'atq-assign', 'lab-progress', 'lab-seed', 'qps-progress', 'qps-levels', 'qps-tests', 'qps-steps', 'qps-live']);
 const homeSkipped = g => HOME_SKIP.has(g) || g.startsWith('_') || /[-_]written(_draft)?$/.test(g) || /_draft$/.test(g);
 let homeRange = '7';   // '7' | '30' days | 'all'
 let homeWho   = '';    // '' = everyone
@@ -8132,13 +8142,20 @@ function liveStudent(name, rows, screens, cfg) {
     const total = Number(newest.total) || 0;
     const last = events[events.length - 1];
     const on = last && last.e === 'on' ? last : null;
-    const done = newest.status === 'complete';
+    // QPS (11/30): its one live row per student is never "complete" (the sheet adds a new row after a finished one), so
+    // the end rides in the log ({ e:'on', end }), and a practice step, a passage or the Maze says its place in words
+    // ({ e:'on', say }: "Step 5 of 9 · 3 of 5", "Passage 2 of 5", "7 of 23 boxes")
+    const done = newest.status === 'complete' || !!(on && on.end);
     const where = done ? `✅ Finished · ${halfStr(newest.score)} of ${newest.total}`
       : on ? (on.cards ? (cfg.cardsLabel || '📖 Lesson cards') : `Question ${on.q} of ${on.of || total}`)   // on the lesson cards (Inference Practice, 11/11; vocab: word cards)
       : answered ? `Question ${Math.min(answered + 1, total || answered + 1)} of ${total}`   // the old page: the one after those answered
       : 'Just started';
-    return { ...base, marks: boxes, worked, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where,
+    const said = !done && on && on.say ? String(on.say) : '';
+    const row = { ...base, marks: boxes, worked, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
       step: [cfg.labels[newest.game] || newest.game, String(newest.form || '').replace(/ · .*/, '')].filter(Boolean).join(' · '), waiting: false, done };
+    // a place in words with nothing answered yet (a practice step): no "0 of 0 right", no "no questions answered yet";
+    // QPS's step line is the row's own words ("Stop 6 Bossy R · Check"), not cut at the first " · "
+    return { ...row, quiet: !!said && !answered, ...(cfg.stepOf ? { step: cfg.stepOf(newest) } : {}) };
   }
   const screen = [...events].reverse().find(e => e && e.p);
   const p = screen ? screen.p : '';
@@ -8262,8 +8279,8 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         <div class="live-where">${x.step ? `<small>${escHtml(x.step)}</small>` : ''}${escHtml(x.where)}
           ${x.detail ? `<small class="live-detail">${escHtml(x.detail)}</small>` : ''}
           ${x.waiting ? '<div class="live-wait">⏸ Waiting for you to say they can go on</div>' : ''}
-          <small>${halfStr(x.right)} of ${x.answered} right${x.done ? '' : ' so far'}${pct == null ? '' : `<span class="live-pct ${pctCls}">${pct}%</span>`}</small></div>
-        <div><div class="live-chips">${chips || (x.unboxed || x.answered ? '' : '<span class="live-when">no questions answered yet</span>')}${x.unboxed ? `<span class="live-when live-unboxed">+${x.unboxed} right on the older page (no box)</span>` : ''}</div>
+          ${x.quiet ? '' : `<small>${halfStr(x.right)} of ${x.answered} right${x.done ? '' : ' so far'}${pct == null ? '' : `<span class="live-pct ${pctCls}">${pct}%</span>`}</small>`}</div>
+        <div><div class="live-chips">${chips || (x.quiet ? '' : (x.unboxed || x.answered ? '' : '<span class="live-when">no questions answered yet</span>'))}${x.unboxed ? `<span class="live-when live-unboxed">+${x.unboxed} right on the older page (no box)</span>` : ''}</div>
           ${box}
           ${missed.length ? `<div class="live-missed"><div class="live-missed-title">Missed so far</div><ul>${missed.map((l, k) => `<li class="lm-tap" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(missedIds[k])}" title="Tap: open this question">${l}</li>`).join('')}</ul></div>` : ''}</div>
       </div>`;
@@ -9049,6 +9066,15 @@ const GK_LIVE = { group: GK_GAMES.slice(), title: 'General Knowledge', ready: ()
   textOf: (id, own, game) => own[id] || ((gkQuestionsFor(game) || []).find(q => q.id === id) || {}).text || '',
   answerOf: (id, game) => ((gkQuestionsFor(game) || []).find(q => q.id === id) || {}).answer || '' };   // 🔎 the hub's own file (11/23)
 GK_GAMES.forEach(g => { LIVE_LESSONS[g] = GK_LIVE; });
+// 📍 Right Now on the QPS Literacy Hub (Marcos 11/30: "yes add right now to qps"), on the 📖 QPS page. The hub keeps ONE
+// row per student on 'qps-live', written over as they work: its log ends { e:'on', q, of } (a Check question), { say }
+// (a practice step "Step 5 of 9 · 3 of 5", a passage "Passage 2 of 5", the Maze "7 of 23 boxes") or { end } (over).
+// A box is the word (a phonics Check), "2. ravenous" / "2. clue" (Words in context) or "Box 3" (Maze); a miss carries
+// its own words, what they picked and the right answer. The step line is the row's own: "Stop 6 Bossy R · Check".
+const QPS_LIVE_TAB = 'qps-live';
+const QPS_LIVE = { group: [QPS_LIVE_TAB], title: 'the QPS Literacy Hub', labels: {}, stepOf: row => String(row.form || '') };
+LIVE_LESSONS[QPS_LIVE_TAB] = QPS_LIVE;
+const QPS_LIVE_AT = { wrap: 'qpsLiveWrap', subtitle: 'qpsLiveSubtitle', body: 'qpsLiveBody', auto: 'qpsLiveAuto', game: () => QPS_LIVE_TAB };
 // 📍 Right Now on Math Fact Review (Marcos 11/20: "Yes, those three"), on the 🧮 Fact Fluency tab: one panel for the fact
 // games. Practice has no set length and the same fact comes again, so a box is a FACT with its latest answer and the place
 // is how many facts so far. The site sends a row at its 1st answer and every 5th (a row per fact would swamp the sheet at
@@ -10371,7 +10397,7 @@ function openProfile(name, scope) {
     currentProfileName = name;
     currentProfileScope = scope || null;
     const games = scope ? scope.games : byLatestWork(assignmentsInListOrder()   // same order as the Overview cards (11/11)
-      .filter(g => g !== 'qps-levels' && g !== 'qps-steps' && g !== 'lab-progress' && g !== 'lab-seed' && ((!isQps(g) && !isLab(g)) || (dashData[g] || []).some(s => s.name === name))));   // only QPS / Lab work this student did
+      .filter(g => g !== 'qps-levels' && g !== 'qps-steps' && g !== 'qps-live' && g !== 'lab-progress' && g !== 'lab-seed' && ((!isQps(g) && !isLab(g)) || (dashData[g] || []).some(s => s.name === name))));   // only QPS / Lab work this student did
 
     document.getElementById('profileName').textContent = '👤 ' + name + (scope ? ' — ' + scope.title : '');
     const infpSet = !!scope && games.length > 0 && games.every(g => INFP_GAMES.includes(g));   // levels, not % and a grade (11/11)
