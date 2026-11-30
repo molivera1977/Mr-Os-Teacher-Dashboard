@@ -9309,6 +9309,11 @@ function findReviewElement(data, id) {
   if (item.type === 'ebsr' && sub) return { kind: 'mc', el: sub === 'A' ? item.partA : item.partB, passage };
   if (item.type === 'grid' && sub) return { kind: 'grid', el: item.rows[Number(sub) - 1], item, passage };
   // choose-N and hot-text: several right answers in `answers`; picks save as "X / Y"
+  // Base Ten's "select all that are true" (11/30, Marcos: "shouldn't I see the choices"): its choices are
+  // `options: [{ text, right }]`, not `choices` / `answers` — the same box, with how many are true
+  if (item.type === 'ms' && Array.isArray(item.options) && !item.choices) {
+    return { kind: 'multi', el: { ...item, choices: item.options.map(o => escHtml(o.text)), answers: item.options.filter(o => o.right).map(o => escHtml(o.text)), selectAll: true }, passage };
+  }
   if (item.type === 'ms' || item.type === 'hottext') return { kind: 'multi', el: item, passage };
   return { kind: item.type === 'symbol' ? 'symbol' : item.choices ? 'mc' : 'answer', el: item, passage };
 }
@@ -9334,7 +9339,9 @@ function reviewElementHtml(found, picks = [], { showQ = false } = {}) {
     // a saved pick is every choice the student held, joined with " / "
     const heldBy = ans => known.filter(p => String(p.picked).split(' / ').some(x => choiceText(x) === choiceText(ans))).map(p => p.name);
     const top = topOf((el.choices || []).filter(c => !(el.answers || []).includes(c)).map(c => heldBy(c).length));
-    body = q + `<div class="qx-line">Choose ${el.pick} — all ${el.pick} needed for the point.</div><ol class="qx-choices">` + (el.choices || []).map(c => {
+    const n = (el.answers || []).length;
+    const how = el.selectAll ? `Select all that are true — ${n} are true. The point needs ${n === 2 ? 'both' : `all ${n}`} and none of the others.` : `Choose ${el.pick} — all ${el.pick} needed for the point.`;
+    body = q + `<div class="qx-line">${how}</div><ol class="qx-choices">` + (el.choices || []).map(c => {
       const right = (el.answers || []).includes(c);
       const names = heldBy(c);
       return `<li class="${right ? 'qx-right' : names.length ? 'qx-wrong' : ''}">${c}${right ? ' <span class="qx-tag">✅ correct</span>' : ''}${choicePickLine(names, !right && top && names.length === top)}</li>`;
