@@ -8329,7 +8329,8 @@ function buildSkillReport(data) {
     if (!done.length) return;
     if (heatmapAttempt === 2 && done.length < 2) return;
     const sess = heatmapAttempt === 2 ? done[done.length - 1] : done[0];
-    attempts.push({ name: student.name, missed: new Set(parseWrongQuestions(sess.wrongQuestions, {})), picks: parsePicks(sess.wrongQuestions), hints: new Set(hintOpensOf([sess])), v: tryVersion(sess), said: missWordsOf(sess) });
+    attempts.push({ name: student.name, sess, missed: missedWithTables(sess.wrongQuestions), picks: parsePicks(sess.wrongQuestions),   // ▦ 11/30: a missed statement misses its table
+      hints: new Set(hintOpensOf([sess])), v: tryVersion(sess), said: missWordsOf(sess) });
   });
   if (!attempts.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = 'block';
@@ -8425,7 +8426,7 @@ function skillQuestionCards(row) {
   const { attempts, bank } = skillReportContext;
   // Who missed each question and what they chose (only attempts that saved their pick)
   row.ids.forEach(id => {
-    skillQuestionPicks[id] = attempts.filter(a => a.missed.has(id)).map(a => ({ name: a.name, picked: a.picks[id], v: a.v, said: (a.said || {})[id] || '' }));
+    skillQuestionPicks[id] = attempts.filter(a => a.missed.has(id)).map(a => pickOfMissed(a.name, a.missed, a.picks, a.said || {}, a.v, id));
   });
   return row.ids.map(id => {
     const m = /^\(([^)]+)\)\s*(?:\[([^\]]+)\]\s*)?(.*)$/.exec(bank[id] || '') || [];
@@ -8480,7 +8481,7 @@ function renderQuestionByQuestion(student) {
   };
 
   const blocks = finished.map((sess, i) => {
-    const missed = new Set(parseWrongQuestions(sess.wrongQuestions, {}));
+    const missed = missedWithTables(sess.wrongQuestions);   // ▦ 11/30: a missed statement misses its table
     const picks  = parsePicks(sess.wrongQuestions);
     const right  = parts.filter(id => !missed.has(id)).length;
     const v      = tryVersion(sess), said = missWordsOf(sess);   // 11/26: a retry's version and the words it saw
@@ -8504,7 +8505,7 @@ function renderQuestionByQuestion(student) {
       const pick = !ok && picks[id] != null ? ` <span class="qbq-pick">— picked: ${escHtml(picks[id])}</span>` : '';
       return `<div class="qbq-row ${ok ? 'ok' : 'miss'}" title="Click to see the answer choices"
         data-qid="${escHtml(id)}" data-name="${escHtml(student.name)}" data-pick="${!ok && picks[id] != null ? escHtml(picks[id]) : ''}"
-        data-missed="${ok ? '' : '1'}" data-v="${v}" data-said="${escHtml(said[id] || '')}" onclick="toggleQbqChoices(this)">
+        data-missed="${ok ? '' : '1'}" data-v="${v}" data-said="${escHtml(said[id] || '')}" data-rows="${escHtml(rowsMissedOf(missed, id).join(' '))}" onclick="toggleQbqChoices(this)">
         <span class="qbq-mark">${ok ? '✅' : '❌'}</span>
         <span class="qbq-id">${escHtml(id)}</span>
         <span class="qbq-text">${L.passage ? `<span class="qbq-passage">${escHtml(L.passage)} · </span>` : ''}${escHtml(!ok && v > 1 && said[id] ? said[id] : L.text)}${pick}</span>
@@ -8573,7 +8574,8 @@ function toggleQbqChoices(rowEl) {
   // Only this student's answer: their pick if they missed it (and it was saved), nothing extra if right
   // 11/26: their version (the try's log, else the words their miss saved)
   const v = Number(rowEl.dataset.v) || 0;
-  const picks = rowEl.dataset.missed ? [{ name: rowEl.dataset.name, picked: rowEl.dataset.pick || null, v, said: rowEl.dataset.said || '' }] : [];
+  const rows = (rowEl.dataset.rows || '').split(' ').filter(Boolean);   // ▦ 11/30: a table's missed statements
+  const picks = rowEl.dataset.missed ? [{ name: rowEl.dataset.name, picked: rowEl.dataset.pick || null, v, said: rowEl.dataset.said || '', sayId: rows[0], rows }] : [];
   loadReviewForm(cfg.site, cfg.form).then(data => {
     box.querySelector('.qx').innerHTML = questionBoxHtml(data, id, picks, { single: true, v }).replace(/👈 picked by [^<]*/g, '👈 their answer');
   }).catch(() => {
@@ -9423,10 +9425,58 @@ function versionOfPick(versions, id, p) {
   }
   return 1;
 }
+// ═══════════════════════════════════════════════════
+//  ▦ A TRUE/FALSE TABLE IS ONE QUESTION (11/30)
+// ═══════════════════════════════════════════════════
+// Marcos 11/30, his screenshot of "Place value: true or false — the 2 questions behind it": "where are the statements".
+// Base Ten's skill list holds each True/False table (W11) AND each of its statements (W11.1 …), but a miss is saved for
+// a statement only. So the table looked right for everyone (100%, "Nobody missed it") and its box had no statements.
+// Now a missed statement misses its table too (the site scores the table right only when every statement is right),
+// and a table's box shows every statement, its answer, and who answered it wrong.
+const ROW_ID = /\.\d+$/;
+// the parts a try missed, with each missed statement's table: "W11.2" → W11.2 and W11
+function missedWithTables(wrongQuestions) {
+  const parts = parseWrongQuestions(wrongQuestions, {});
+  return new Set([...parts, ...parts.filter(id => ROW_ID.test(id)).map(id => id.replace(ROW_ID, ''))]);
+}
+// the statements of table `id` a try missed: ["W11.2"]
+const rowsMissedOf = (missed, id) => [...missed].filter(m => ROW_ID.test(m) && m.replace(ROW_ID, '') === id).sort();
+// a table's box: one part per version a student had, each statement with its answer and who answered it wrong
+// (picks: { name, v, said, sayId = a missed statement whose saved words place the version, rows = missed statements })
+function tableQuestionHtml(data, id, picks = [], { single = false, v = 0 } = {}) {
+  const versions = data && Array.isArray(data.versions) && data.versions.length > 1 ? data.versions : null;
+  const lists = versions || [Array.isArray(data) ? data : (data && data.items) || []];
+  const byV = new Map();
+  picks.forEach(p => { const n = versions ? versionOfPick(versions, p.sayId || id, p) : 1; if (!byV.has(n)) byV.set(n, []); byV.get(n).push(p); });
+  if (!byV.size) byV.set(versions && v > 0 && v <= versions.length ? v : 1, []);
+  return [...byV.keys()].sort((a, b) => a - b).map(n => {
+    const item = (lists[n - 1] || []).find(q => q.id === id);
+    if (!item || !Array.isArray(item.rows)) return '';
+    const who = byV.get(n);
+    const label = !versions ? '' : single ? (who.length ? `The version ${escHtml(who[0].name)} had: version ${n}` : `The version they had: version ${n}`)
+      : who.length ? `Version ${n} · ${who.map(p => escHtml(p.name)).join(', ')} had this one` : `Version ${n} of this question · each retry has its own numbers`;
+    const lines = item.rows.map((rw, i) => {
+      const pid = `${id}.${i + 1}`;
+      const names = who.filter(p => (p.rows || []).includes(pid)).map(p => p.name);
+      const wrongAns = (item.cols || ['True', 'False']).find(c => c !== rw.answer) || '';
+      const said = !names.length ? '' : single ? `<div class="qx-who">👈 they answered ${escHtml(wrongAns)}</div>`
+        : names.length === 1 ? `<div class="qx-who">👈 answered ${escHtml(wrongAns)}: ${escHtml(names[0])}</div>`
+        : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`;
+      return `<div class="qx-line${names.length ? ' qx-row-miss' : ''}">Row ${i + 1}: “${rw.text}” → <span class="qx-right qx-pill">${escHtml(rw.answer)} ✅</span></div>${said}`;
+    }).join('');
+    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${item.q}</div>${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
+  }).join('') || NO_QUESTION_HTML;
+}
+// one try's pick on question `id` (a table: its missed statements), placed for questionBoxHtml
+function pickOfMissed(name, missed, picks, said, v, id) {
+  const rows = rowsMissedOf(missed, id);
+  return { name, picked: picks[id] ?? null, v, said: said[id] || (rows.length ? said[rows[0]] || '' : ''), sayId: rows[0], rows };
+}
 // The question box for `id`. No versions: as before. Versions: one part per version a student had, their picks under
 // it, labeled; `single` = one student's own box ("The version Ava had: version 2"); `v` = their version when they got
 // it right (no pick to place them).
 function questionBoxHtml(data, id, picks = [], { single = false, v = 0 } = {}) {
+  if (partIdsOf(data, id).length > 1) return tableQuestionHtml(data, id, picks, { single, v });   // ▦ 11/30
   const versions = data && Array.isArray(data.versions) && data.versions.length > 1 ? data.versions : null;
   if (!versions) {
     const f = findReviewElement(data, id);
@@ -9565,28 +9615,9 @@ function gridQuestionHtml(data, id, rows, single) {
   return single ? questionBoxHtml(data, id, who, { single: true, v: tryVersion(rows[0].sess) }) : questionBoxHtml(data, id, who);
 }
 function tableBoxHtml(data, id, rows, single) {
-  const own = data && Array.isArray(data.versions) && data.versions.length > 1;
-  const versions = own ? data.versions : [Array.isArray(data) ? data : (data && data.items) || []];
-  const byV = new Map();
-  rows.forEach(r => { const v = Math.min(Math.max(tryVersion(r.sess) || 1, 1), versions.length); if (!byV.has(v)) byV.set(v, []); byV.get(v).push(r); });
-  if (!byV.size) byV.set(1, []);
-  return [...byV.keys()].sort((a, b) => a - b).map(v => {
-    const item = (versions[v - 1] || []).find(q => q.id === id);
-    if (!item) return '';
-    const who = byV.get(v);
-    const label = !own ? '' : single ? `The version ${escHtml(who[0].name)} had: version ${v}`
-      : who.length ? `Version ${v} · ${who.map(r => escHtml(r.name)).join(', ')} had this one` : `Version ${v} of this question · each retry has its own numbers`;
-    const lines = item.rows.map((rw, i) => {
-      const pid = `${id}.${i + 1}`;
-      const names = who.filter(r => parseWrongQuestions(r.sess.wrongQuestions, {}).includes(pid)).map(r => r.name);
-      const wrongAns = (item.cols || ['True', 'False']).find(c => c !== rw.answer) || '';
-      const said = !names.length ? '' : single ? `<div class="qx-who">👈 they answered ${escHtml(wrongAns)}</div>`
-        : names.length === 1 ? `<div class="qx-who">👈 answered ${escHtml(wrongAns)}: ${escHtml(names[0])}</div>`
-        : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`;
-      return `<div class="qx-line${names.length ? ' qx-row-miss' : ''}">Row ${i + 1}: “${rw.text}” → <span class="qx-right qx-pill">${escHtml(rw.answer)} ✅</span></div>${said}`;
-    }).join('');
-    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${item.q}</div>${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
-  }).join('') || NO_QUESTION_HTML;
+  // ▦ 11/30: drawn by tableQuestionHtml, the same table box as Standards & Skills and the student window
+  const picks = rows.map(r => pickOfMissed(r.name, missedWithTables(r.sess.wrongQuestions), parsePicks(r.sess.wrongQuestions), missWordsOf(r.sess), tryVersion(r.sess), id));
+  return tableQuestionHtml(data, id, picks, { single, v: rows[0] ? tryVersion(rows[0].sess) : 0 });
 }
 async function fillGridBox() {
   const box = document.getElementById('classGridBox');
