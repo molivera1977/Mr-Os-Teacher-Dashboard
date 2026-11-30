@@ -9631,6 +9631,20 @@ let statOpen = null;    // { where, game, label }
 const triesOpen = {};   // game → Set of names
 let stripOpen = null;   // { game, name, i, id }
 const statKey = label => String(label || '').replace(/\s+/g, ' ').trim();
+// 📊 a try still going, how it is doing (Marcos 11/30, the Working list: "these should also give me their score"): right
+// of answered so far — from its answer log (every math site since 11/20; a Warm-Up's half points ride on the score), else
+// from "on q of N" where every screen is a question (soFarOfSession). '' when the row can't say.
+function goingScoreText(student, max) {
+  const when = x => new Date(x.timestamp).getTime() || 0;
+  const s = (student && student.sessions || []).filter(x => x.status !== 'complete').reduce((b, x) => (!b || when(x) >= when(b) ? x : b), null);
+  if (!s) return '';
+  const ids = new Set(eventsOf(s).filter(e => e && e.e === 'answer' && e.id).map(e => e.id));
+  const right = Number(s.score) || 0;
+  const sf = ids.size && right <= ids.size ? { right, answered: ids.size, pct: Math.round(right / ids.size * 100) } : soFarOfSession(s, max);
+  return sf ? `${halfStr(sf.right)} of ${sf.answered} right (${sf.pct}%)` : '';
+}
+const workingNote = (student, max) => [onQuestion(student), goingScoreText(student, max)].filter(Boolean).join(' · ');
+
 // who is behind each card: label → [{ text, note, act }] (act: ['detail', name] · ['profile', name] · ['game', game])
 function statLists(where) {
   const L = {};
@@ -9642,7 +9656,7 @@ function statLists(where) {
     L['Completions'] = () => games.map(g => ({ g, n: rosterRows(g).filter(s => s.status === 'complete').length }))
       .filter(x => x.n).sort((a, b) => b.n - a.n).map(x => ({ text: label(x.g), note: `${x.n} finished`, n: x.n, act: ['game', x.g] }));
     L['In Progress'] = () => games.flatMap(g => rosterRows(g).filter(s => s.status === 'inprogress')
-      .map(s => ({ text: `${s.name} — ${label(g)}`, note: onQuestion(s) || '', n: 1, act: ['game', g, s.name] })));
+      .map(s => ({ text: `${s.name} — ${label(g)}`, note: workingNote(s, MAX_SCORES[g] || 100), n: 1, act: ['game', g, s.name] })));
     L['Not Started'] = () => games.map(g => {
       const r = rosterRows(g);
       return { g, n: STUDENT_ROSTER.length - r.filter(s => s.status === 'complete').length - r.filter(s => s.status === 'inprogress').length };
@@ -9660,7 +9674,7 @@ function statLists(where) {
   if (INFP_GAMES.includes(game)) {
     const w = n => (find(n) ? infpWhere(find(n)) : { state: 'notstarted', top: 0 });
     L['Passed Level 1'] = () => rosterWith((s, n) => w(n).top >= 1).map(n => person(n, `passed level ${w(n).top}`));
-    L['Working'] = () => rosterWith((s, n) => w(n).state === 'working').map(n => person(n, `level ${w(n).level}`));
+    L['Working'] = () => rosterWith((s, n) => w(n).state === 'working').map(n => person(n, [`level ${w(n).level}`, goingScoreText(find(n), max)].filter(Boolean).join(' · ')));
     L['Need a Retry'] = () => rosterWith((s, n) => w(n).state === 'retry').map(n => person(n, `level ${w(n).level}`));
     L['Not Started'] = () => rosterWith((s, n) => w(n).state === 'notstarted').map(n => person(n));
     return L;
@@ -9670,14 +9684,14 @@ function statLists(where) {
     const best = n => { const s = find(n); return s && s.bestScore ? `best ${s.bestScore}/${max}` : ''; };
     const passed = n => !!find(n) && w(n).passed;
     L['Passed'] = L['Finished'] = () => rosterWith((s, n) => passed(n)).map(n => person(n, best(n)));
-    L['Working'] = () => rosterWith((s, n) => !!s && w(n).state === 'working').map(n => person(n, onQuestion(find(n)) || ''));
+    L['Working'] = () => rosterWith((s, n) => !!s && w(n).state === 'working').map(n => person(n, workingNote(find(n), max)));
     L['Need a Retry'] = () => rosterWith((s, n) => !!s && w(n).state === 'retry').map(n => person(n, best(n)));
     L['Not Started'] = () => rosterWith((s, n) => !s || w(n).state === 'notstarted').map(n => person(n));
     return L;
   }
   const pctOf = s => shownPct(s, max);
   L['Complete'] = () => data.filter(s => s.status === 'complete').map(s => person(s.name, `${pctOf(s)}%`));
-  L['In Progress'] = () => data.filter(s => s.status === 'inprogress').map(s => person(s.name, onQuestion(s) || ''));
+  L['In Progress'] = () => data.filter(s => s.status === 'inprogress').map(s => person(s.name, workingNote(s, max)));
   L['Not Started'] = () => STUDENT_ROSTER.filter(n => { const s = find(n); return !s || (s.status !== 'complete' && s.status !== 'inprogress'); }).map(n => person(n));
   const avg = () => data.filter(s => s.bestScore > 0 || soFarOf(s, max)).sort((a, b) => pctOf(a) - pctOf(b)).map(s => person(s.name, `${pctOf(s)}%`));
   L['Class Avg'] = L['Class Avg · so far'] = avg;
