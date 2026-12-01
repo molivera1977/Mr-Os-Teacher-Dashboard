@@ -1104,6 +1104,7 @@ const GAME_ORDER = [
   'talent-test-vocab', 'talent-test-comp', 'talent-test-cloze',
   'talent-review-vocab', 'talent-review-comp', 'talent-review-cloze',
   'energymotion-lesson',
+  'ifa-test', 'ifb-test', 'ifr-review', 'ifw-warmup',
   'nbta-test', 'nbtb-test', 'nbtp-practice', 'nbtw-warmup',
   'mod5t-test', 'mod5u-test', 'mod5b-review', 'mod5-practice', 'mod5w-warmup',
   'mod4t-test', 'mod4u-test', 'mod4b-review', 'mod4-practice', 'mod4w-warmup',
@@ -1337,6 +1338,10 @@ const GAME_LABELS = {
   'nbtp-practice': '🌱 SBAC Base Ten — Practice',
   'nbta-test':     '📝 SBAC Base Ten — Test Form A',
   'nbtb-test':     '📝 SBAC Base Ten — Test Form B',
+  'ifw-warmup': '🔥 SBAC Inferences (Info) — Warm Up',   // 11/30: SBAC FIAB Make and Support Inferences (Informational) — 4 parts
+  'ifr-review': '📘 SBAC Inferences (Info) — Review',
+  'ifa-test':   '📝 SBAC Inferences (Info) — Test A',
+  'ifb-test':   '📝 SBAC Inferences (Info) — Test B',
   'mod5w-warmup': '🔥 MM5 — Warm-Up',          // 11/19: multiply by 1-digit numbers, two-step problems — Module 4's 4 parts
   'mod5-practice': '🌱 MM5 — Practice',
   'mod5b-review': '📘 MM5 — Review',
@@ -1465,6 +1470,11 @@ const MAX_SCORES = {
   'nbtb-test': 15,
   'nbtp-practice': 15,
   'nbtw-warmup': 15,       // only its 15 questions are scored (the worked examples and the steps are not)
+  // Inferences (Info) FIAB: 10 questions each — 4 two-part worth 2 (Part A + Part B) + 6 MC worth 1
+  'ifw-warmup': 14,
+  'ifr-review': 14,
+  'ifa-test': 14,
+  'ifb-test': 14,
   'mod5t-test': 15,
   'mod5u-test': 15,
   'mod5b-review': 15,
@@ -4664,15 +4674,16 @@ const oweStarted = (g, name) => ((oweRow(g, name) || {}).sessions || []).length 
 
 // The 🚦 box's stages, said as what comes next (a stuck stage = a retry)
 const OWE_UNIT = {
-  readyTest:   [(v, u) => u.eachTest ? 'ready for Test Form A' : 'ready for the Test', 'next'],
+  // a unit's own part names (u.names, Inferences (Info) 11/30); the others keep these words
+  readyTest:   [(v, u) => u.eachTest ? `ready for ${(u.names || {}).testA || 'Test Form A'}` : 'ready for the Test', 'next'],
   stuckReview: [v => `Review ↻ (best ${v.best.pct}%)`, 'retry'],
   readyReview: [() => 'next: the Review', 'next'],
   needA:       [() => 'needs Practice A', 'next'],
-  stuckB:      [(v, u) => `${u.practiceB ? 'Practice B' : 'Practice'} ↻ (best ${v.best.pct}%)`, 'retry'],
+  stuckB:      [(v, u) => `${u.practiceB ? 'Practice B' : (u.names || {}).practice || 'Practice'} ↻ (best ${v.best.pct}%)`, 'retry'],
   readyB:      [() => 'next: Practice B', 'next'],
   stuckA:      [v => `Practice A ↻ (best ${v.best.pct}%)`, 'retry'],
-  readyA:      [(v, u) => `next: ${u.practiceB ? 'Practice A' : 'the Practice'}`, 'next'],
-  stuckW:      [() => 'Warm-Up ↻', 'retry'],
+  readyA:      [(v, u) => `next: ${u.practiceB ? 'Practice A' : `the ${(u.names || {}).practice || 'Practice'}`}`, 'next'],
+  stuckW:      [(v, u) => `${(u.names || {}).warmUp || 'Warm-Up'} ↻`, 'retry'],
   needZ:       [() => 'needs the Pre-Warm-Up', 'retry'],
 };
 // A block's parts — each one thing a student can owe, and one line in ☑️ What counts:
@@ -4977,6 +4988,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'awoc-test-vocab': 'awoc', 'awoc-test-comp': 'awoc', 'awoc-test-cloze': 'awoc',
   'rliabw-review': 'rliab-review',   // Read Literary Warm Up joins the A/B/C group
   'nbtw-warmup': 'nbt', 'nbtp-practice': 'nbt', 'nbta-test': 'nbt', 'nbtb-test': 'nbt',
+  'ifw-warmup': 'ifi', 'ifr-review': 'ifi', 'ifa-test': 'ifi', 'ifb-test': 'ifi',   // Inferences (Info) FIAB, 4 parts (11/30)
   'mod5w-warmup': 'mod5', 'mod5-practice': 'mod5', 'mod5b-review': 'mod5', 'mod5t-test': 'mod5', 'mod5u-test': 'mod5',
   'mod4w-warmup': 'mod4', 'mod4-practice': 'mod4', 'mod4b-review': 'mod4', 'mod4t-test': 'mod4', 'mod4u-test': 'mod4',
   'mod3z-prewarmup': 'mod3', 'mod3w-warmup': 'mod3', 'mod3-practice': 'mod3', 'mod3a-review': 'mod3', 'mod3b-review': 'mod3', 'mod3t-test': 'mod3', 'mod3u-test': 'mod3',
@@ -4985,6 +4997,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'mod1a-review': 'mod1', 'mod1b-review': 'mod1', 'mod1c-review': 'mod1', 'mod1a-test': 'mod1', 'mod1b-test': 'mod1', 'mod1c-test': 'mod1' };
 const FORM_FAMILY_LABELS = {
   'nbt':           '🧮 SBAC Base Ten',
+  'ifi':           '🔍 SBAC Inferences (Info)',
   'mod5':          '🧮 Math Module 5 Review and Test',
   'mod4':          '🧮 Math Module 4 Review and Test',
   'mod3':          '🧮 Math Module 3 Review and Test',
@@ -5001,7 +5014,7 @@ const FORM_FAMILY_LABELS = {
   'awoc':          'A World of Change Review and Test',
 };
 // Groups whose members are parts of one assignment (Vocabulary / Comprehension / Cloze), not forms
-const FAMILY_NOUN = { 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
+const FAMILY_NOUN = { 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'ifi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
 function familyNoun(fam, plural) {
   const n = FAMILY_NOUN[fam] || ['form', 'forms'];
   return plural ? n[1] : n[0];
@@ -5023,6 +5036,7 @@ function formLetterOf(game) {
   if (/-practice-a$/.test(game)) return '0';  // Practice A, then Practice B, then Form A
   if (/-practice$/.test(game)) return '1';
   if (game === 'rliabw-review') return '0';   // Read Literary: Warm Up, then Form A → C
+  if (game === 'ifr-review') return '1';      // Inferences (Info): Warm Up, the Review, then Test A, Test B
   const m = /^.+?([abc])-(review|test)$/.exec(game) || /Form ([ABC])/.exec(GAME_LABELS[game] || '');
   return m ? m[1].toUpperCase() : 'Z';
 }
@@ -5674,6 +5688,81 @@ const MOD2_STANDARDS = {
 const MOD2_SKILL_BANK = {};
 Object.entries(MOD2_SKILLS).forEach(([skill, ids]) =>
   ids.forEach(id => { MOD2_SKILL_BANK[id] = `(${skill}) ${MOD2_QUESTIONS[id]}`; }));
+
+// ── SBAC FIAB · Make and Support Inferences (Informational), Grade 4 (sbac-inferences-info-fiab-review, live 11/30).
+// Four parts: Warm Up (ifw-warmup, W01–W10) · Review (ifr-review, R01–R10) · Test A (ifa-test, A01–A10) · Test B
+// (ifb-test, B01–B10); 3 passages each. EBSR parts are separate entries (W03.A, W03.B), as on Inferences (Lit). Each label
+// starts with its skill, then the passage. The Warm Up and the Review have 2 takes with their own passages and the same
+// skills by number: these labels are take 1 (a miss uses the row's own words). Built from the site's data/ 11/30 — rebuild
+// here after its drafts change.
+const IFI_QUESTIONS = {
+  "W01":"(Evidence for a claim) [Up in the Clouds] Which sentence from the passage best supports the idea that Bessie Coleman was treated unfairly?",
+  "W02":"(Main idea) [Up in the Clouds] Which sentence best tells the main idea of the passage?",
+  "W03.A":"(Author's point of view) [Listening for Warblers] Which of these inferences about the author's point of view is supported by the passage?",
+  "W03.B":"(Supporting detail) [Listening for Warblers] Which detail from the passage best supports your answer in part A?",
+  "W04.A":"(Main idea) [Listening for Warblers] Which sentence best describes the main idea of the passage?",
+  "W04.B":"(Supporting detail) [Listening for Warblers] Which detail from the passage best supports your answer in part A?",
+  "W05":"(Inference about the animal) [Listening for Warblers] The reader can infer that Kirtland's warblers are very choosy about where they make their nests. Which detail from the passage best supports this inference?",
+  "W06.A":"(Main problem) [Listening for Warblers] Which sentence best describes the main problem in the passage?",
+  "W06.B":"(Supporting detail) [Listening for Warblers] Which detail from the passage best supports your answer in part A?",
+  "W07.A":"(Inference about a person) [Listening for Warblers] Which of these inferences about Dr. Tanabe is supported by the passage?",
+  "W07.B":"(Supporting detail) [Listening for Warblers] Which sentence from the passage best supports your answer in part A?",
+  "W08":"(Evidence for a claim) [Healers and Their Big Ideas for Kids] Florence Nightingale believed that being clean was an important part of a nurse's job. Which detail from the passage best supports this conclusion?",
+  "W09":"(Main idea) [Healers and Their Big Ideas for Kids] Which sentence best tells the main idea of the passage?",
+  "W10":"(Evidence for a claim) [Healers and Their Big Ideas for Kids] Nightingale changed the way the army cared for its soldiers. Which sentence from the passage best supports this conclusion?",
+  "R01":"(Evidence for a claim) [Small Wonders] Which sentence from the passage best supports the idea that Beatrix Potter did more with mushrooms than paint pictures of them?",
+  "R02":"(Main idea) [Small Wonders] Which sentence best tells the main idea of the passage?",
+  "R03.A":"(Author's point of view) [Climbing with Bighorns] Which of these inferences about the author's point of view is supported by the passage?",
+  "R03.B":"(Supporting detail) [Climbing with Bighorns] Which detail from the passage best supports your answer in part A?",
+  "R04.A":"(Main idea) [Climbing with Bighorns] Which sentence best describes the main idea of the passage?",
+  "R04.B":"(Supporting detail) [Climbing with Bighorns] Which detail from the passage best supports your answer in part A?",
+  "R05":"(Inference about the animal) [Climbing with Bighorns] The reader can infer that bighorns have sharp eyesight. Which detail from the passage best supports this inference?",
+  "R06.A":"(Main problem) [Climbing with Bighorns] Which sentence best describes the main problem in the passage?",
+  "R06.B":"(Supporting detail) [Climbing with Bighorns] Which detail from the passage best supports your answer in part A?",
+  "R07.A":"(Inference about a person) [Climbing with Bighorns] Which of these inferences about Dr. Halvorsen is supported by the passage?",
+  "R07.B":"(Supporting detail) [Climbing with Bighorns] Which sentence from the passage best supports your answer in part A?",
+  "R08":"(Evidence for a claim) [Germ Hunters for Kids] Pasteur shaped his flasks so that germs could not reach the broth. Which detail from the passage best supports this conclusion?",
+  "R09":"(Main idea) [Germ Hunters for Kids] Which sentence best tells the main idea of the passage?",
+  "R10":"(Evidence for a claim) [Germ Hunters for Kids] Other people used Pasteur's discoveries to help injured people. Which sentence from the passage best supports this conclusion?",
+  "A01":"(Evidence for a claim) [Catching the Snow] Which sentence from the passage best supports the idea that people far from Jericho came to value Wilson Bentley's work?",
+  "A02":"(Main idea) [Catching the Snow] Which sentence best tells the main idea of the passage?",
+  "A03.A":"(Author's point of view) [Chasing Green Eyes] Which of these inferences about the author's point of view is supported by the passage?",
+  "A03.B":"(Supporting detail) [Chasing Green Eyes] Which detail from the passage best supports your answer in part A?",
+  "A04.A":"(Main idea) [Chasing Green Eyes] Which sentence best describes the main idea of the passage?",
+  "A04.B":"(Supporting detail) [Chasing Green Eyes] Which detail from the passage best supports your answer in part A?",
+  "A05":"(Inference about the animal) [Chasing Green Eyes] The reader can infer that black-footed ferrets depend on prairie dogs for more than just food. Which detail from the passage best supports this inference?",
+  "A06.A":"(Main problem) [Chasing Green Eyes] Which sentence best describes the main problem in the passage?",
+  "A06.B":"(Supporting detail) [Chasing Green Eyes] Which detail from the passage best supports your answer in part A?",
+  "A07.A":"(Inference about a person) [Chasing Green Eyes] Which of these inferences about Dr. Castellanos is supported by the passage?",
+  "A07.B":"(Supporting detail) [Chasing Green Eyes] Which sentence from the passage best supports your answer in part A?",
+  "A08":"(Evidence for a claim) [The Restless Planet for Kids] Wegener felt certain that his clues about the continents pointed to only one answer. Which detail from the passage best supports this conclusion?",
+  "A09":"(Main idea) [The Restless Planet for Kids] Which sentence best tells the main idea of the passage?",
+  "A10":"(Evidence for a claim) [The Restless Planet for Kids] Wegener's idea about the continents had an important weak spot. Which sentence from the passage best supports this conclusion?",
+  "B01":"(Evidence for a claim) [A Comet Over Nantucket] Which sentence from the passage best supports the idea that Maria Mitchell did not rush to share her discovery?",
+  "B02":"(Main idea) [A Comet Over Nantucket] Which sentence best tells the main idea of the passage?",
+  "B03.A":"(Author's point of view) [Checking Island Foxes] Which of these inferences about the author's point of view is supported by the passage?",
+  "B03.B":"(Supporting detail) [Checking Island Foxes] Which detail from the passage best supports your answer in part A?",
+  "B04.A":"(Main idea) [Checking Island Foxes] Which sentence best describes the main idea of the passage?",
+  "B04.B":"(Supporting detail) [Checking Island Foxes] Which detail from the passage best supports your answer in part A?",
+  "B05":"(Inference about the animal) [Checking Island Foxes] The reader can infer that island foxes feed on both plants and animals. Which detail from the passage best supports this inference?",
+  "B06.A":"(Main problem) [Checking Island Foxes] Which sentence best describes the main problem in the passage?",
+  "B06.B":"(Supporting detail) [Checking Island Foxes] Which detail from the passage best supports your answer in part A?",
+  "B07.A":"(Inference about a person) [Checking Island Foxes] Which of these inferences about Dr. Okonkwo is supported by the passage?",
+  "B07.B":"(Supporting detail) [Checking Island Foxes] Which sentence from the passage best supports your answer in part A?",
+  "B08":"(Evidence for a claim) [Thinking Machines for Kids] Lovelace imagined Babbage's machine doing creative work. Which detail from the passage best supports this conclusion?",
+  "B09":"(Main idea) [Thinking Machines for Kids] Which sentence best tells the main idea of the passage?",
+  "B10":"(Evidence for a claim) [Thinking Machines for Kids] Lovelace's steps for the Analytical Engine could not be run on a machine while she was alive. Which sentence from the passage best supports this conclusion?",
+};
+// Skill → grade-4 standard (the FIAB's domain is RI.4.1, inference + evidence; main idea is RI.4.2). Move a skill here.
+const IFI_STANDARDS = {
+  'Evidence for a claim':       'RI.4.1',
+  'Supporting detail':          'RI.4.1',
+  'Inference about a person':   'RI.4.1',
+  'Inference about the animal': 'RI.4.1',
+  "Author's point of view":     'RI.4.1',
+  'Main idea':                  'RI.4.2',
+  'Main problem':               'RI.4.2',
+};
 
 // ── NBT BANK START (tools/dash_bank.js) ──
 // ── SBAC IAB · Number and Operations in Base Ten (sbac-base-ten-iab-review, built 11/14) — 4.NBT.2–6.
@@ -7996,6 +8085,11 @@ const SKILL_REPORTS = {
   'nbtp-practice':   { bank: NBT_SKILL_BANK,    form: 'P', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
   'nbta-test':       { bank: NBT_SKILL_BANK,    form: 'A', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
   'nbtb-test':       { bank: NBT_SKILL_BANK,    form: 'B', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
+  // Inferences (Info) FIAB (11/30): the id letter is the part — W = Warm Up, R = Review, A = Test A, B = Test B
+  'ifw-warmup': { bank: IFI_QUESTIONS, form: 'W', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
+  'ifr-review': { bank: IFI_QUESTIONS, form: 'R', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
+  'ifa-test':   { bank: IFI_QUESTIONS, form: 'A', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
+  'ifb-test':   { bank: IFI_QUESTIONS, form: 'B', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
   // Module 5 (11/19): the same letters as Module 4
   'mod5t-test':      { bank: MOD5_SKILL_BANK,   form: 'T', standards: MOD5_STANDARDS,   site: 'math-module-5' },
   'mod5u-test':      { bank: MOD5_SKILL_BANK,   form: 'U', standards: MOD5_STANDARDS,   site: 'math-module-5' },
@@ -8606,6 +8700,9 @@ function awocBankItems(box) {
   };
 }
 const REVIEW_FILES = {
+  // Inferences (Info) FIAB (11/30): one file per part (data/if2_w.js … if2_b.js), window.IF2_<part> (+ IF2_<part>_V, the takes);
+  // the files mark bold/italic words with * — taken out here so a saved pick (plain words) matches its choice
+  'sbac-inferences-info-fiab-review': { file: form => `data/if2_${form.toLowerCase()}.js`, adapt: (box, form) => ifiForm(box, form) },
   // A World of Change Review + Test: all three parts in data/banks.js (answer = index into choices)
   'a-world-of-change-review':    { file: 'data/banks.js', adapt: box => awocBankItems(box) },
   'a-world-of-change-unit-test': { file: 'data/banks.js', adapt: box => awocBankItems(box) },
@@ -9030,6 +9127,8 @@ INFP_LIVE.group.forEach(g => { LIVE_LESSONS[g] = INFP_LIVE; });
 const SBAC4_LIVE = [
   { group: ['ilfiaba-review', 'ilfiabb-review', 'ilfiabc-review'], title: 'SBAC Inferences (Lit)', questions: INFLIT_QUESTIONS },
   { group: ['rliabw-review', 'rliaba-review', 'rliabb-review', 'rliabc-review'], title: 'SBAC Read Literary', questions: RLIT_QUESTIONS },
+  // Inferences (Info) FIAB (11/30): the same rows (a row at every question, { e:'on' }, each scored part an answer)
+  { group: ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'], title: 'SBAC Inferences (Info)', questions: IFI_QUESTIONS },
 ];
 SBAC4_LIVE.forEach(cfg => {
   cfg.labels = Object.fromEntries(cfg.group.map(g => [g, cfg.title]));
@@ -9289,9 +9388,22 @@ POSHQ_PARTS.forEach(p => {
   };
 });
 
+function ifiPlain(v) {
+  if (typeof v === 'string') return v.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\s](?:[^*]*?[^*\s])?)\*/g, '$1');
+  if (Array.isArray(v)) return v.map(ifiPlain);
+  return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [ifiPlain(k), ifiPlain(x)])) : v;   // a Why is keyed by its choice's words
+}
+function ifiForm(box, form) {
+  const takes = box['IF2_' + form + '_V'], one = box['IF2_' + form] || (takes && takes[0]);
+  if (!one) return null;
+  const data = ifiPlain(one);
+  if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // as on the math sites: each take = its list of questions
+  return data;
+}
 function loadReviewForm(site, form) {
   const custom = REVIEW_FILES[site];
-  const url = `https://mroteacher.com/${site}/${custom ? custom.file : `data/form_${form.toLowerCase()}.js`}`;
+  const file = custom ? (typeof custom.file === 'function' ? custom.file(form) : custom.file) : `data/form_${form.toLowerCase()}.js`;
+  const url = `https://mroteacher.com/${site}/${file}`;
   if (!reviewFormCache[url]) {
     reviewFormCache[url] = fetch(url, { cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
@@ -9300,8 +9412,8 @@ function loadReviewForm(site, form) {
         // two review sites' same-named globals can't collide.
         const box = {};
         new Function('window', src)(box);
-        const data = custom ? custom.adapt(box) : box['FORM_' + form];
-        if (!data) throw new Error((custom ? custom.file : 'FORM_' + form) + ' not found');
+        const data = custom ? custom.adapt(box, form) : box['FORM_' + form];
+        if (!data) throw new Error((custom ? file : 'FORM_' + form) + ' not found');
         // math-module-2 (10/16): a retry gets new numbers — FORM_X_V holds every version (version 1 = FORM_X)
         if (!custom && Array.isArray(box['FORM_' + form + '_V'])) data.versions = box['FORM_' + form + '_V'];
         return data;
@@ -10737,6 +10849,10 @@ function getQuestionText(id) {
     'nbtb-test': NBT_QUESTIONS,
     'nbtp-practice': NBT_QUESTIONS,
     'nbtw-warmup': NBT_QUESTIONS,
+    'ifw-warmup': IFI_QUESTIONS,
+    'ifr-review': IFI_QUESTIONS,
+    'ifa-test': IFI_QUESTIONS,
+    'ifb-test': IFI_QUESTIONS,
     'mod5t-test': MOD5_QUESTIONS,
     'mod5u-test': MOD5_QUESTIONS,
     'mod5b-review': MOD5_QUESTIONS,
@@ -10816,6 +10932,10 @@ const UNIT_GATES = [
   // SBAC IAB Base Ten (11/14): no Review — 70% on the Practice opens Test Form A; Test Form B opens once Form A is finished.
   // eachTest: the two forms are two things to take (📋 Who Owes What lists each), not a test and its retake.
   { warmUp: 'nbtw-warmup', practiceA: 'nbtp-practice', tests: ['nbta-test', 'nbtb-test'], cutoff: 70, eachTest: true },
+  // SBAC FIAB Inferences (Info) (11/30): the same walk as Base Ten — 70% on the Warm Up opens the Review, 70% on the Review
+  // opens Test A, Test B once Test A is finished. Its Review plays the Practice's part; names = the site's own part names.
+  { warmUp: 'ifw-warmup', practiceA: 'ifr-review', tests: ['ifa-test', 'ifb-test'], cutoff: 70, eachTest: true,
+    names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
   { warmUp: 'mod5w-warmup', practiceA: 'mod5-practice', review: 'mod5b-review', tests: ['mod5t-test', 'mod5u-test'], cutoff: 70 },   // Module 4's 4 parts: no Practice B (11/19)
   { warmUp: 'mod4w-warmup', practiceA: 'mod4-practice', review: 'mod4b-review', tests: ['mod4t-test', 'mod4u-test'], cutoff: 70 },   // 4 parts: no Practice B (11/13)
   { preWarmUp: 'mod3z-prewarmup', warmUp: 'mod3w-warmup', practiceA: 'mod3-practice', practiceB: 'mod3a-review', review: 'mod3b-review', tests: ['mod3t-test', 'mod3u-test'], cutoff: 70 },
@@ -10876,7 +10996,10 @@ function gatesHTML(game) {
   if (!games.some(g => (dashData[g] || []).some(st => real(st) && (st.sessions || []).length))) return '';   // nobody has started
   // a unit with no Practice B (Module 4, 11/13): the Practice is the last step before the Review — it plays Practice B's part here
   const noB = !unit.practiceB;
-  const nA = noB ? 'the Practice' : 'Practice A', nA2 = noB ? 'Practice' : 'Practice A';
+  // a unit's own part names (Inferences (Info) 11/30: Warm Up · Review · Test A · Test B); the others keep these words
+  const N = unit.names || {};
+  const wName = N.warmUp || 'Warm-Up', pName = N.practice || 'Practice', tA = N.testA || 'Test Form A', tB = N.testB || 'Test Form B';
+  const nA = N.practice ? `the ${N.practice}` : noB ? 'the Practice' : 'Practice A', nA2 = N.practice || (noB ? 'Practice' : 'Practice A');
   const t = unitTallies(unit);
   // 👆 11/26: a name opens the student's profile for this unit's parts
   try { const title = familyLabel(familyOf(game) || game, games); gateScope = { games, title, label: g => formShortLabel(title, g) }; }
@@ -10899,21 +11022,21 @@ function gatesHTML(game) {
   const row = (label, sub, list, kind) => !list.length ? '' :
     `<div class="nm-row"><div class="nm-tag">${label}<span class="nm-count">${plural(list.length)}${sub ? ' · ' + sub : ''}</span></div>` +
     `<div class="nm-names">${list.map(([n, v]) => chip(n, v, kind)).join('')}</div></div>`;
-  return `<div class="nm-head">🚦 Where each student is — ${unit.preWarmUp ? `under ${unit.cutoff}% on the Warm-Up: finish the Pre-Warm-Up once, then try the Warm-Up again · ` : ''}${unit.warmUp ? `${unit.cutoff}% on the Warm-Up opens ${nA} · ` : ''}${!unit.review ? `${unit.cutoff}% on the Practice opens ${unit.eachTest ? 'Test Form A · Test Form B opens once Form A is finished' : 'the Test'}` : `${noB ? `${unit.cutoff}% on the Practice opens the Review · ` : `${unit.cutoff}% on Practice A opens Practice B · ${unit.cutoff}% on Practice B opens the Review · `}${unit.cutoff}% on the Review opens the Test`}</div>` +
+  return `<div class="nm-head">🚦 Where each student is — ${unit.preWarmUp ? `under ${unit.cutoff}% on the Warm-Up: finish the Pre-Warm-Up once, then try the Warm-Up again · ` : ''}${unit.warmUp ? `${unit.cutoff}% on the ${wName} opens ${nA} · ` : ''}${!unit.review ? `${unit.cutoff}% on the ${pName} opens ${unit.eachTest ? `${tA} · ${tB} opens once ${N.testA ? tA : 'Form A'} is finished` : 'the Test'}` : `${noB ? `${unit.cutoff}% on the Practice opens the Review · ` : `${unit.cutoff}% on Practice A opens Practice B · ${unit.cutoff}% on Practice B opens the Review · `}${unit.cutoff}% on the Review opens the Test`}</div>` +
     row('Stuck at the Test gate', `Review under ${unit.cutoff}% · the Review allows 2 tries, then your PIN`, stage.stuckReview, 'stuck') +
-    row(`Stuck at the ${unit.review ? 'Review' : 'Test'} gate`, `${noB ? 'Practice' : 'Practice B'} under ${unit.cutoff}%`, stage.stuckB, 'stuck') +
+    row(`Stuck at the ${unit.review ? 'Review' : 'Test'} gate`, `${noB ? pName : 'Practice B'} under ${unit.cutoff}%`, stage.stuckB, 'stuck') +
     row('Stuck at the Practice B gate', `Practice A under ${unit.cutoff}%`, stage.stuckA, 'stuck') +
-    row(`Stuck at the ${nA2} gate`, `the Warm-Up not passed yet (under ${unit.cutoff}%, or a ${nA2} under ${unit.cutoff}% and no Warm-Up) — the score shown is the one that holds them`, stage.stuckW, 'stuck') +
+    row(`Stuck at the ${nA2} gate`, `the ${wName} not passed yet (under ${unit.cutoff}%, or a ${nA2} under ${unit.cutoff}% and no ${wName}) — the score shown is the one that holds them`, stage.stuckW, 'stuck') +
     row('Needs the Pre-Warm-Up', `Warm-Up under ${unit.cutoff}% · the next Warm-Up waits until they finish the Pre-Warm-Up once (any score), or your PIN`, stage.needZ, 'stuck') +
     row('Passed Practice B — still needs Practice A', 'let in by PIN; the Review stays closed until Practice A is finished', stage.needA, '') +
-    row(unit.eachTest ? 'Ready for Test Form A' : 'Ready for the Test', `${unit.review ? 'Review' : noB ? 'Practice' : 'Practice B'} ${unit.cutoff}% or better`, stage.readyTest, 'ok') +
+    row(unit.eachTest ? `Ready for ${tA}` : 'Ready for the Test', `${unit.review ? 'Review' : noB ? pName : 'Practice B'} ${unit.cutoff}% or better`, stage.readyTest, 'ok') +
     row('Ready for the Review', noB ? `Practice ${unit.cutoff}% or better` : `Practice A done · Practice B ${unit.cutoff}% or better`, stage.readyReview, 'ok') +
     row('Ready for Practice B', `Practice A ${unit.cutoff}% or better`, stage.readyB, 'ok') +
-    row(`Ready for ${nA}`, `Warm-Up ${unit.cutoff}% or better`, stage.readyA, 'ok') +
+    row(`Ready for ${nA}`, `${wName} ${unit.cutoff}% or better`, stage.readyA, 'ok') +
     row('Nothing finished yet', '', stage.none, '') +
-    row('Ready for Test Form B', 'Test Form A finished', formB, 'ok') +
+    row(`Ready for ${tB}`, `${tA} finished`, formB, 'ok') +
     row(unit.eachTest ? 'Took both test forms' : 'Took the Test', '', stage.tested.filter(([n]) => !unit.eachTest || perTest.every(m => m.has(n))), 'ok') +
-    row('Took Test Form B only', 'let in by PIN — Test Form A not taken', unit.eachTest ? stage.tested.filter(([n]) => !perTest[0].has(n)) : [], 'stuck');
+    row(`Took ${tB} only`, `let in by PIN — ${tA} not taken`, unit.eachTest ? stage.tested.filter(([n]) => !perTest[0].has(n)) : [], 'stuck');
 }
 
 let needsMeToken = 0;
@@ -10934,7 +11057,14 @@ function renderNeedsMe(cfg, data) {
     const banks = (loaded && loaded.versions) || [items];
     const byId = {};
     banks.forEach((bank, v) => (bank || []).forEach(q => { if (q && q.id && q.slips) (byId[q.id] = byId[q.id] || [])[v] = q; }));
-    if (!Object.keys(byId).length) return;                         // this site does not name its mistakes
+    if (!Object.keys(byId).length) {                               // this site does not name its mistakes:
+      const gates = gatesHTML(game);                               // its 🚦 box alone (Inferences (Info) 11/30), if it has one
+      if (!gates) return;
+      body.innerHTML = gates;
+      document.getElementById('needsMeSubtitle').textContent = 'where each student is';
+      wrap.style.display = 'block';
+      return;
+    }
 
     const people = [];
     (data || []).forEach(student => {
