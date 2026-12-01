@@ -3350,7 +3350,17 @@ function factSecondChanceFacts(name, count, now = Date.now()) {
     .map(([f]) => f);
 }
 
-function factCellColor(pct) {
+/* 🟩🟨🟥 SBAC BASE TEN = THE REAL IAB'S THREE COLORS (Marcos 11/30, "Yes, Base Ten only"). On the state's report for
+   his class last year (Grade 4 Base Ten IAB, 2025-26), 12–15 of 15 right was Above Standard, 8–11 At/Near and 6 or
+   fewer Below; the district's numbers on that report put 7 in At/Near. So on the four Base Ten parts every % right is
+   green from 80% (12 of 15), yellow from 47% (7 of 15) and red below — no blue, no orange. Every other site keeps its
+   own colors. Mrs. Wright's Class Scores uses the same lines (sbac-base-ten-iab-wright f8d71aa). */
+const NBT_GAMES = new Set(['nbtw-warmup', 'nbtp-practice', 'nbta-test', 'nbtb-test']);
+function isBaseTen(game) { return NBT_GAMES.has(game); }
+function nbtTone(pct, tones) { return pct >= 80 ? tones.hi : pct >= 47 ? tones.mid : tones.bad; }
+
+function factCellColor(pct, game) {
+  if (isBaseTen(game)) return nbtTone(pct, { hi: '#b8e8b8', mid: '#fff3cc', bad: '#ffcdd2' });
   if (pct >= 90) return '#d4f0d4';
   if (pct >= 75) return '#b8e8b8';
   if (pct >= 60) return '#fff3cc';
@@ -5242,7 +5252,7 @@ function renderAssignment() {
       const flagBadge = isFlagged(student) ? `<span class="flag-badge">⚑ Review</span>` : '';
       const hintN     = hintOpensOf(student.sessions).length;
       const hintBadge = hintN ? `<span class="hint-badge" title="Hints opened, all attempts">💡 ${hintN}</span>` : '';
-      const gradeColor = pct>=90?'var(--green)':pct>=80?'var(--blue)':pct>=70?'var(--yellow)':pct>=60?'var(--orange)':'var(--red)';
+      const gradeColor = isBaseTen(currentGame) ? nbtTone(pct, { hi: "var(--green)", mid: "var(--yellow)", bad: "var(--red)" }) : pct>=90?'var(--green)':pct>=80?'var(--blue)':pct>=70?'var(--yellow)':pct>=60?'var(--orange)':'var(--red)';
       const writtenBadge = student.status === 'complete' ? getWrittenBadge(currentGame, name) : '';
       const onNow     = onQuestion(student);
       const infp      = infpPage ? infpWhere(student) : null;
@@ -8273,7 +8283,7 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         return labelOf(id, own[0]) ? `${escHtml(boxName(id))}${sep}${one(own[0])}` : [escHtml(boxName(id)), pickRight(id, own[0])].filter(Boolean).join(' — ');
       });
       const pct = x.answered ? Math.round((x.right / x.answered) * 100) : null;
-      const pctCls = pct >= 80 ? 'p-hi' : pct >= 60 ? 'p-mid' : pct >= 40 ? 'p-low' : 'p-bad';
+      const pctCls = isBaseTen(x.game || game) ? nbtTone(pct, { hi: "p-hi", mid: "p-mid", bad: "p-bad" }) : pct >= 80 ? 'p-hi' : pct >= 60 ? 'p-mid' : pct >= 40 ? 'p-low' : 'p-bad';
       return `<div class="live-row${x.waiting ? ' waiting' : ''}">
         <div><div class="live-name">${at.body === 'liveBody' && x.game ? `<button type="button" class="live-name-btn" data-live-game="${escHtml(x.game)}" data-live-who="${escHtml(x.name)}" title="Open ${escHtml(x.name)}'s window">${escHtml(x.name)}</button>` : escHtml(x.name)}</div><div class="live-when">last move ${clock(x.at)} · ${ago(x.at)}</div></div>
         <div class="live-where">${x.step ? `<small>${escHtml(x.step)}</small>` : ''}${escHtml(x.where)}
@@ -8356,7 +8366,7 @@ function buildSkillReport(data) {
     skillReportRows[key] = { ...row, label: labelHtml };
     return `<div class="skill-row ${cls}" data-key="${escHtml(key)}" onclick="showSkillReportDetail(this.dataset.key, this)">
       <div>${labelHtml}<span class="skill-parts">${row.parts} part${row.parts > 1 ? 's' : ''}</span></div>
-      <div class="skill-bar-wrap"><div class="skill-bar" style="width:${row.pct}%;background:${skillBarColor(row.pct)};"></div></div>
+      <div class="skill-bar-wrap"><div class="skill-bar" style="width:${row.pct}%;background:${skillBarColor(row.pct, currentGame)};"></div></div>
       <div class="skill-pct">${row.pct}%</div>
     </div>`;
   };
@@ -8402,7 +8412,7 @@ function renderSkillHighlights() {
       <button type="button" class="hl-thin hl-qlink" style="${s.parts === 1 ? '' : 'color:var(--muted);'}"
         title="${s.parts === 1 ? 'Only one question tests this skill, so one item can swing it — click to see it' : 'Click to see the ' + s.parts + ' questions that test this skill'}"
         data-key="${escHtml(s.key)}" onclick="event.stopPropagation(); showSkillQuestions(this.dataset.key)">from ${s.parts} question${s.parts > 1 ? 's' : ''} ›</button>
-      <span class="hl-pct" style="background:${factCellColor(s.pct)}">${s.pct}%</span>
+      <span class="hl-pct" style="background:${factCellColor(s.pct, currentGame)}">${s.pct}%</span>
     </div>`;
   el.innerHTML = `
     <div class="hl-card focus"><div class="hl-title">🎯 Focus next — lowest ${n}</div>${focus.map(item).join('')}</div>
@@ -8435,7 +8445,7 @@ function skillQuestionCards(row) {
     return `<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--surface2);">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;">
         <div style="font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Question ${escHtml(id)}${m[2] ? ' · ' + escHtml(m[2]) : ''}</div>
-        <span class="hl-pct" style="background:${factCellColor(pct)}">${pct}% right</span>
+        <span class="hl-pct" style="background:${factCellColor(pct, currentGame)}">${pct}% right</span>
       </div>
       <div style="font-size:.92rem;font-weight:700;color:var(--text);margin:6px 0;line-height:1.45;">${escHtml(m[3] || bank[id] || id)}</div>
       ${hintLine(attempts, id)}
@@ -8497,7 +8507,7 @@ function renderQuestionByQuestion(student) {
       .sort((a, b) => a[1].right / a[1].total - b[1].right / b[1].total || a[0].localeCompare(b[0]))
       .map(([s, v]) => {
         const pct = Math.round(v.right / v.total * 100);
-        return `<button type="button" class="qbq-skill" data-skill="${escHtml(s)}" onclick="jumpQbqSkill(this)" title="Tap: its questions" style="background:${factCellColor(pct)};border-color:${skillBarColor(pct)}">${escHtml(s)} <b>${v.right}/${v.total}</b></button>`;
+        return `<button type="button" class="qbq-skill" data-skill="${escHtml(s)}" onclick="jumpQbqSkill(this)" title="Tap: its questions" style="background:${factCellColor(pct, currentGame)};border-color:${skillBarColor(pct, currentGame)}">${escHtml(s)} <b>${v.right}/${v.total}</b></button>`;
       }).join('');
 
     const rows = parts.map(id => {
@@ -9564,7 +9574,7 @@ function gridRowOf(name, sess, ids) {
   const right = ids.filter(id => !missed.has(id)).length;
   return { name, sess, missed, right, pct: ids.length ? Math.round(right / ids.length * 100) : 0 };
 }
-const gridHeat = pct => (pct >= 80 ? 'g-hi' : pct >= 60 ? 'g-mid' : pct >= 40 ? 'g-low' : 'g-bad');
+const gridHeat = (pct, game) => isBaseTen(game) ? nbtTone(pct, { hi: "g-hi", mid: "g-mid", bad: "g-bad" }) : (pct >= 80 ? 'g-hi' : pct >= 60 ? 'g-mid' : pct >= 40 ? 'g-low' : 'g-bad');
 function buildClassGrid(data) {
   const wrap = document.getElementById('classGridWrap');
   if (!wrap) return;
@@ -9594,8 +9604,8 @@ function buildClassGrid(data) {
         const ok = !r.missed.has(id), open = isOpen('cell', r.name, id);
         return `<td><button type="button" class="cg-cell ${ok ? 'ok' : 'miss'}${open ? ' open' : ''}" data-cg-cell="${escHtml(id)}" data-cg-name="${escHtml(r.name)}" aria-expanded="${open}" title="${escHtml(r.name)} · ${escHtml(id)} · ${ok ? 'right' : 'missed'}">${ok ? '✓' : '✗'}</button></td>`;
       }).join('')}
-      <td class="cg-score">${r.right}/${ids.length} <span class="cg-pct ${gridHeat(r.pct)}">${r.pct}%</span></td></tr>`).join('')}</tbody>
-    <tfoot><tr><th class="cg-name">% right</th>${ids.map((id, i) => `<td><button type="button" class="cg-q ${gridHeat(colPct[i])}${isOpen('q', null, id) ? ' open' : ''}" data-cg-q="${escHtml(id)}" title="${escHtml(id)}: everyone's answers">${colPct[i]}</button></td>`).join('')}<td></td></tr></tfoot>
+      <td class="cg-score">${r.right}/${ids.length} <span class="cg-pct ${gridHeat(r.pct, currentGame)}">${r.pct}%</span></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th class="cg-name">% right</th>${ids.map((id, i) => `<td><button type="button" class="cg-q ${gridHeat(colPct[i], currentGame)}${isOpen('q', null, id) ? ' open' : ''}" data-cg-q="${escHtml(id)}" title="${escHtml(id)}: everyone's answers">${colPct[i]}</button></td>`).join('')}<td></td></tr></tfoot>
   </table></div><div id="classGridBox"></div>`;
   if (mine) fillGridBox();
 }
@@ -9991,7 +10001,8 @@ let gateScope = null;     // 🚦 the unit's parts, for a name's profile
 const nmOpen = new Set(); // 🚦 the mistakes whose questions are showing: "<game>|<mistake>"
 
 // Same bands as factCellColor, in solid tones so a bar reads against its track.
-function skillBarColor(pct) {
+function skillBarColor(pct, game) {
+  if (isBaseTen(game)) return nbtTone(pct, { hi: '#43a047', mid: '#f9c02d', bad: '#e53935' });   // Base Ten: the real IAB's 3
   if (pct >= 90) return '#43a047';
   if (pct >= 75) return '#8bc34a';
   if (pct >= 60) return '#f9c02d';
@@ -10033,7 +10044,7 @@ function showSkillReportDetail(key, where = 'skillReportDetail', quiet = false) 
           style="background:none;border:1px solid var(--border);border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--muted);font-family:'Nunito',sans-serif;font-weight:800;">✕ Close</button>
       </div>
       <div style="color:var(--muted);font-size:.85rem;font-weight:700;margin-bottom:10px;">Class ${row.pct}% · ${below} of ${list.length} below ${SKILL_CUTOFF}%</div>
-      <div class="wrong-q-list">${list.map(s => `<span class="wrong-q-chip student-jump" title="Open ${escHtml(s.name)}'s answers on these questions" data-name="${escHtml(s.name)}" data-ids="${escHtml(row.ids.join(','))}" onclick="openDetailAt(this.dataset.name, this.dataset.ids.split(','))" style="background:${factCellColor(s.pct)};color:#1a2e1a;border-color:${skillBarColor(s.pct)};${s.pct < SKILL_CUTOFF ? 'font-weight:800;' : ''}">${escHtml(s.name)} — ${s.right}/${s.total} (${s.pct}%) ›</span>`).join('')}</div>
+      <div class="wrong-q-list">${list.map(s => `<span class="wrong-q-chip student-jump" title="Open ${escHtml(s.name)}'s answers on these questions" data-name="${escHtml(s.name)}" data-ids="${escHtml(row.ids.join(','))}" onclick="openDetailAt(this.dataset.name, this.dataset.ids.split(','))" style="background:${factCellColor(s.pct, currentGame)};color:#1a2e1a;border-color:${skillBarColor(s.pct, currentGame)};${s.pct < SKILL_CUTOFF ? 'font-weight:800;' : ''}">${escHtml(s.name)} — ${s.right}/${s.total} (${s.pct}%) ›</span>`).join('')}</div>
       <div style="font-size:.74rem;color:var(--muted);font-weight:700;margin-top:6px;">Click a name to open that student's answers on these questions.</div>
       <div style="font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px;">The ${row.parts} question${row.parts > 1 ? 's' : ''} behind it</div>
       ${skillQuestionCards(row)}
@@ -10498,7 +10509,7 @@ function openProfile(name, scope) {
         const grade = student.status === 'complete' ? letterGrade(pct) : '—';
         const bestSess = (student.sessions||[]).reduce((b, s) => s.score > (b?.score || 0) ? s : b, null);
         const elapsed = bestSess?.elapsed;
-        const gradeColor = pct>=90?'var(--green)':pct>=80?'var(--blue)':pct>=70?'var(--yellow)':pct>=60?'var(--orange)':'var(--red)';
+        const gradeColor = isBaseTen(game) ? nbtTone(pct, { hi: "var(--green)", mid: "var(--yellow)", bad: "var(--red)" }) : pct>=90?'var(--green)':pct>=80?'var(--blue)':pct>=70?'var(--yellow)':pct>=60?'var(--orange)':'var(--red)';
         // a Lab lesson or a QPS stop / reading course: the Lab and QPS pages' own words (passed / working / ↻ a retry
         // next), never "✓ Complete" for a try under the mark (11/11); anything else keeps its status
         const own = isLab(game) ? labProfilePill(name, game) : (isQpsStop(game) || isQpsComp(game)) ? qpsProfilePill(name, game) : null;
