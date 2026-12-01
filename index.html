@@ -1015,7 +1015,7 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
       </div>
 
       <div class="section-title">🧮 How Well They Know Each Number — all year
-        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on every answer: a number counts its own rounds and its facts in the mixed rounds and All · right/answered under it · a Mix box = those rounds added up · tap a box for each fact · click a name for full history</span>
+        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on every answer, all year · a fact counts under both its numbers (2 × 3 in the 2s and the 3s), from any round · right/answered under it · mixed rounds before Oct 28 saved only misses, so they are not in it · tap a box for each fact · click a name for full history</span>
       </div>
       <div class="grid-wrap fact-grid-wrap" id="factGrid"></div>
 
@@ -4220,49 +4220,52 @@ function renderHome() {
 //  🧮 HOW WELL THEY KNOW EACH NUMBER (11/30)
 // ═══════════════════════════════════════════════════
 // Marcos 11/30, his screenshot of "Latest Accuracy by Fact Set": "this chart should not be the latest practice. I want
-// each person's cumulative percentage with each number" · "i want to see how well they know each fact".
-// A number's box = every answer on its facts all year: each of its own rounds (right and answered), plus its facts in
-// the mixed rounds and All, one by one from the answer tally (saved since Oct 28 — a mixed round before then saved only
-// its misses, so it cannot be split by number and is left out of the number boxes). A Mix or All box = those rounds
-// added up. Tap a box: that student's facts behind it, each one's right / answered.
+// each person's cumulative percentage with each number" · "i want to see how well they know each fact". Then, about the
+// Mix boxes: "wouldn't these fall into each category of facts" · "wouldn't 2 X 3 land in both the 2 column and 3 column?"
+// → "Yes, both changes": one box per number, no Mix or All boxes, and each fact counts under BOTH its numbers (its fact
+// family): 2 × 3 → the 2s and the 3s · 2 + 3 → 2s, 3s · 6 ÷ 2 = 3 → 2s, 3s · 5 − 2 = 3 → 2s, 3s · 7 × 7 once.
+// Every answer is saved one by one since Oct 28 (the tally), from any round — its own number's, a mix, All. A round
+// before then saved only its misses: a round of one number counts by its totals in that number; a mixed round before
+// then cannot be split, so it is left out. Tap a box: that student's facts behind it, each one's right / answered.
 const FACT_NUM_SET = /^\d+$/;
+const FACT_RE = /^(\d+)\s*([×÷+−-])\s*(\d+)$/;
 let factBoxOpen = null;   // { name, set } — the box tapped open
 let factGridOps = [];     // the sessions the grid was drawn from (this site, kind and answer style)
-const factSetShort = set => set.replace(/^All .*/, 'All').replace('Mixed ', 'Mix ');
-const factSetLong  = set => FACT_NUM_SET.test(set) ? `the ${set}s` : set;
-// the number a fact belongs to, as the sites save it: 7 × 5 → 7 · 56 ÷ 7 → 7 · 7 + 3 → 7 · 13 − 7 → 7
-function factTableOf(fact) {
-  const m = /^(\d+)\s*([×÷+−-])\s*(\d+)$/.exec(String(fact).trim());
-  if (!m) return null;
-  return m[2] === '×' || m[2] === '+' ? m[1] : m[3];
-}
-// facts in order: by number, then 0, 1, 2 … (7 × 0, 7 × 1 · 0 ÷ 7, 7 ÷ 7 · 7 − 7, 8 − 7)
-function factOrder(fact) {
-  const m = /^(\d+)\s*([×÷+−-])\s*(\d+)$/.exec(String(fact).trim());
-  if (!m) return [999, 999];
+const factSetLong = set => `the ${set}s`;
+// the numbers a fact belongs to (its fact family): 2 × 3 → 2, 3 · 6 ÷ 2 = 3 → 2, 3 · 5 − 2 = 3 → 2, 3 · 7 × 7 → 7
+function factNumbersOf(fact) {
+  const m = FACT_RE.exec(String(fact).trim());
+  if (!m) return [];
   const x = Number(m[1]), y = Number(m[3]);
-  return m[2] === '×' || m[2] === '+' ? [x, y] : m[2] === '÷' ? [y, y ? x / y : 0] : [y, x - y];
+  const pair = m[2] === '×' || m[2] === '+' ? [x, y] : m[2] === '÷' ? [y, y ? x / y : NaN] : [y, x - y];
+  return [...new Set(pair.filter(Number.isInteger).map(String))];
 }
-// one student's answers behind a box (list = their sessions of this kind, every set)
+// a fact as it shows in number n's box, and where it goes: × and + with n first (8 × 7 → 7 × 8 in the 7s, the same fact
+// as 7 × 8), in order of the other number; ÷ and − as asked (56 ÷ 7 and 56 ÷ 8 are two facts of the 7s)
+function factInBox(fact, n) {
+  const m = FACT_RE.exec(String(fact).trim());
+  const nums = factNumbersOf(fact);
+  const other = Number(nums.find(x => x !== n) ?? n);
+  if (m && (m[2] === '×' || m[2] === '+')) return { label: `${n} ${m[2]} ${other}`, other };
+  return { label: String(fact).trim(), other };
+}
+// one student's answers behind number `set`'s box (list = their sessions of this kind, every set)
 function factBoxCounts(list, set) {
-  const c = { right: 0, answered: 0, rounds: 0, noTally: 0, inMix: 0, inMixRight: 0, facts: {}, last: null };
-  const addFact = (fact, rw) => {
-    const r = Number(Array.isArray(rw) ? rw[0] : 0) || 0, w = Number(Array.isArray(rw) ? rw[1] : 0) || 0;
-    const f = c.facts[fact] = c.facts[fact] || [0, 0];
-    f[0] += r; f[1] += w;
-    return [r, w];
-  };
-  const ownRound = s => {
-    c.right += s.correct; c.answered += s.total; c.rounds++; c.last = s;
-    if (s.tally) Object.entries(s.tally).forEach(([fact, rw]) => addFact(fact, rw)); else c.noTally++;
-  };
+  const c = { right: 0, answered: 0, rounds: 0, noTally: 0, facts: {}, last: null };
   list.forEach(s => {
-    if (s.set === set) return ownRound(s);
-    if (!FACT_NUM_SET.test(set) || FACT_NUM_SET.test(s.set) || !s.tally) return;
+    if (s.set === set) c.rounds++;
+    if (!s.tally) {   // before Oct 28: a round of this number counts by its totals
+      if (s.set !== set) return;
+      c.right += s.correct; c.answered += s.total; c.noTally++; c.last = s;
+      return;
+    }
     Object.entries(s.tally).forEach(([fact, rw]) => {
-      if (factTableOf(fact) !== set) return;
-      const [r, w] = addFact(fact, rw);
-      c.right += r; c.answered += r + w; c.inMix += r + w; c.inMixRight += r;
+      if (!factNumbersOf(fact).includes(set)) return;
+      const r = Number(Array.isArray(rw) ? rw[0] : 0) || 0, w = Number(Array.isArray(rw) ? rw[1] : 0) || 0;
+      const { label, other } = factInBox(fact, set);
+      const f = c.facts[label] = c.facts[label] || { r: 0, w: 0, other };
+      f.r += r; f.w += w;
+      c.right += r; c.answered += r + w; c.last = s;
     });
   });
   return c;
@@ -4270,8 +4273,8 @@ function factBoxCounts(list, set) {
 // the row under a student with the facts behind the tapped box
 function factBoxHtml(name, set, c) {
   const pct = c.answered ? Math.round(c.right / c.answered * 100) : 0;
-  const facts = Object.entries(c.facts).sort((x, y) => { const a = factOrder(x[0]), b = factOrder(y[0]); return a[0] - b[0] || a[1] - b[1]; });
-  const chips = facts.map(([fact, [r, w]]) => {
+  const facts = Object.entries(c.facts).sort((x, y) => x[1].other - y[1].other || x[0].localeCompare(y[0]));
+  const chips = facts.map(([fact, { r, w }]) => {
     const p = r + w ? Math.round(r / (r + w) * 100) : 0;
     return `<span class="fact-each" data-fact="${escHtml(fact)}" style="background:${factCellColor(p)}" title="${escHtml(`${fact}: right ${r}, wrong ${w} (${p}%)`)}"><b>${escHtml(fact)}</b> ${r}/${r + w}</span>`;
   }).join('');
@@ -4329,8 +4332,8 @@ function renderFacts() {
   const opAll  = all.filter(s => s.op === factOp);
   const guests = [...new Set(all.map(s => s.name))].filter(n => !ROSTER.includes(n));
   const names  = [...ROSTER, ...guests];
-  const sets   = factSetsFor(factSite);
-  const head = `<tr><th>Student</th>${sets.map(set => `<th class="fact-col">${factSetShort(set)}</th>`).join('')}<th>Last Practiced</th></tr>`;
+  const sets   = factSetsFor(factSite).filter(set => FACT_NUM_SET.test(set));   // 11/30: no Mix or All boxes — their facts are in the numbers
+  const head = `<tr><th>Student</th>${sets.map(set => `<th class="fact-col">${set}</th>`).join('')}<th>Last Practiced</th></tr>`;
   const rows = names.map(name => {
     const mine = all.filter(s => s.name === name);
     const last = mine[mine.length - 1];
@@ -4339,9 +4342,8 @@ function renderFacts() {
       const c = factBoxCounts(mineOp, set);
       if (!c.answered) return '<td class="fact-cell fact-empty">·</td>';
       const pct = Math.round(c.right / c.answered * 100);
-      const tip = `${factSetLong(set)} — all year: ${c.right} right of ${c.answered} (${pct}%) · ${c.rounds ? `${c.rounds} round${c.rounds > 1 ? 's' : ''} of its own` : 'no rounds of its own'}` +
-        (c.inMix ? ` · ${c.inMixRight} of ${c.inMix} more in the mixed rounds and All` : '') +
-        (c.last ? ` · latest round ${fmtWhen(c.last.started)}: ${c.last.correct} of ${c.last.total}` : '') + ' · tap for each fact';
+      const tip = `${factSetLong(set)} — all year: ${c.right} right of ${c.answered} (${pct}%) · each fact counts under both its numbers · ${c.rounds ? `${c.rounds} round${c.rounds > 1 ? 's' : ''} of its own` : 'no rounds of its own'}` +
+        (c.last ? ` · latest ${fmtWhen(c.last.started)}` : '') + ' · tap for each fact';
       const open = factBoxOpen && factBoxOpen.name === name && factBoxOpen.set === set;
       return `<td class="fact-cell fact-tap${open ? ' fact-open' : ''}" data-name="${escHtml(name)}" data-set="${escHtml(set)}" style="background:${factCellColor(pct)}" title="${escHtml(tip)}">${pct}<div class="fact-sub">${c.right}/${c.answered}</div></td>`;
     }).join('');
