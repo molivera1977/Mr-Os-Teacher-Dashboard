@@ -2086,6 +2086,9 @@ function earlierVersionSummary(game, name) {
 // (it showed up as a second "attempt"). Drop it when a finished row is the same attempt:
 // same start time, or the running row's session id + a later save. A running row from a
 // different start (an abandoned try, or a 2nd attempt still underway) is kept.
+// 12/1 (Marcos, a Practice listed as "2 tries", both still going: "this looks weird"): a try resumed after its page was
+// reopened is saved under a NEW session id, so its running row from before the restart stays behind, "still going"
+// forever. Same start time = the same try: keep only its newest running row.
 function collapseSavedCopies(data) {
   const at = s => { const d = new Date(s.timestamp); return isNaN(d) ? null : d.getTime(); };
   Object.values(data).forEach(rows => {
@@ -2093,9 +2096,15 @@ function collapseSavedCopies(data) {
     rows.forEach(student => {
       if (!Array.isArray(student.sessions)) return;
       const done = student.sessions.filter(s => s.status === 'complete');
-      if (!done.length) return;
-      student.sessions = student.sessions.filter(p => {
+      const newestRunning = {};   // start time → index of that try's latest running row
+      student.sessions.forEach((s, i) => {
+        if (s.status !== 'inprogress' || !s.startedAt) return;
+        const was = newestRunning[s.startedAt];
+        if (was === undefined || (at(s) ?? -Infinity) >= (at(student.sessions[was]) ?? -Infinity)) newestRunning[s.startedAt] = i;
+      });
+      student.sessions = student.sessions.filter((p, i) => {
         if (p.status !== 'inprogress') return true;
+        if (p.startedAt && newestRunning[p.startedAt] !== i) return false;   // an older running copy of a resumed try
         return !done.some(c =>
           (p.startedAt && p.startedAt === c.startedAt) ||
           (p.sessionId && String(c.sessionId || '').startsWith(p.sessionId + '-') &&
