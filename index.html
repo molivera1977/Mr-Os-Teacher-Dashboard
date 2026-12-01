@@ -448,6 +448,10 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .fact-up{color:#1a6a1a;font-size:.6rem;margin-left:2px;}
 .fact-down{color:#aa2222;font-size:.6rem;margin-left:2px;}
 .fact-table td.fact-tap{cursor:pointer;}
+.fact-table th.fact-sort{cursor:pointer;user-select:none;}
+.fact-table th.fact-sort:hover{color:var(--accent);}
+.fact-table th.fact-sorted{color:var(--text);}
+.fact-sort-arrow{font-size:.65rem;}
 .fact-table td.fact-open{outline:3px solid #2e7d32;outline-offset:-3px;}
 .fact-box{padding:10px 12px;background:var(--surface2);border-radius:10px;}
 .fact-box-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:.88rem;}
@@ -1015,7 +1019,7 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
       </div>
 
       <div class="section-title">🧮 How Well They Know Each Number — all year
-        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on every answer, all year · a fact counts under both its numbers (2 × 3 in the 2s and the 3s), from any round · right/answered under it · mixed rounds before Oct 28 saved only misses, so they are not in it · tap a box for each fact · click a name for full history</span>
+        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on every answer, all year · a fact counts under both its numbers (2 × 3 in the 2s and the 3s), from any round · right/answered under it · mixed rounds before Oct 28 saved only misses, so they are not in it · tap a number at the top to sort · tap a box for each fact · click a name for full history</span>
       </div>
       <div class="grid-wrap fact-grid-wrap" id="factGrid"></div>
 
@@ -4231,6 +4235,7 @@ const FACT_NUM_SET = /^\d+$/;
 const FACT_RE = /^(\d+)\s*([×÷+−-])\s*(\d+)$/;
 let factBoxOpen = null;   // { name, set } — the box tapped open
 let factGridOps = [];     // the sessions the grid was drawn from (this site, kind and answer style)
+let factSort = null;      // ↕ { key: 'name' | 'last' | '7', dir: 1 lowest / oldest first, -1 highest / newest first } — null = the class list
 const factSetLong = set => `the ${set}s`;
 // the numbers a fact belongs to (its fact family): 2 × 3 → 2, 3 · 6 ÷ 2 = 3 → 2, 3 · 5 − 2 = 3 → 2, 3 · 7 × 7 → 7
 function factNumbersOf(fact) {
@@ -4293,6 +4298,14 @@ function drawFactBox() {
   row.insertAdjacentHTML('afterend', `<tr class="fact-box-row"><td colspan="${row.children.length}">${factBoxHtml(factBoxOpen.name, factBoxOpen.set, c)}</td></tr>`);
 }
 document.addEventListener('click', e => {
+  const th = e.target.closest('#factGrid th[data-sort]');
+  if (th) {
+    const key = th.dataset.sort;
+    if (factSort && factSort.key === key) factSort = { key, dir: -factSort.dir };
+    else factSort = key === 'name' ? null : { key, dir: key === 'last' ? -1 : 1 };
+    renderFacts();
+    return;
+  }
   if (e.target.closest('#factGrid [data-fact-close]')) { factBoxOpen = null; document.querySelectorAll('#factGrid .fact-open').forEach(x => x.classList.remove('fact-open')); drawFactBox(); return; }
   const td = e.target.closest('#factGrid td.fact-tap');
   if (!td) return;
@@ -4333,13 +4346,35 @@ function renderFacts() {
   const guests = [...new Set(all.map(s => s.name))].filter(n => !ROSTER.includes(n));
   const names  = [...ROSTER, ...guests];
   const sets   = factSetsFor(factSite).filter(set => FACT_NUM_SET.test(set));   // 11/30: no Mix or All boxes — their facts are in the numbers
-  const head = `<tr><th>Student</th>${sets.map(set => `<th class="fact-col">${set}</th>`).join('')}<th>Last Practiced</th></tr>`;
-  const rows = names.map(name => {
+  // ↕ 11/30 ("i want these sortable"): tap a number for lowest % first, again for highest first; Last Practiced = newest
+  // first; Student = the class list. Students with no box on that number stay at the bottom. Kept through the update.
+  const people = names.map((name, i) => {
     const mine = all.filter(s => s.name === name);
-    const last = mine[mine.length - 1];
     const mineOp = opAll.filter(s => s.name === name);
-    const cells = sets.map(set => {
-      const c = factBoxCounts(mineOp, set);
+    return { name, i, last: mine[mine.length - 1], counts: sets.map(set => factBoxCounts(mineOp, set)) };
+  });
+  if (factSort && factSort.key !== 'name' && factSort.key !== 'last' && !sets.includes(factSort.key)) factSort = null;
+  const sortKey = p => {
+    if (!factSort || factSort.key === 'name') return p.i;
+    if (factSort.key === 'last') return p.last && p.last.started ? p.last.started.getTime() : null;
+    const c = p.counts[sets.indexOf(factSort.key)];
+    return c.answered ? c.right / c.answered : null;
+  };
+  people.sort((a, b) => {
+    const x = sortKey(a), y = sortKey(b);
+    if (x == null || y == null) return x == null && y == null ? a.i - b.i : x == null ? 1 : -1;
+    return (x - y) * (factSort ? factSort.dir : 1) || a.i - b.i;
+  });
+  const sortTh = (key, label, cls = '') => {
+    const on = factSort && factSort.key === key || !factSort && key === 'name';
+    const arrow = on ? (key === 'name' ? (factSort && factSort.dir < 0 ? ' ▼' : ' ▲') : factSort.dir > 0 ? ' ▲' : ' ▼') : '';
+    const tip = key === 'name' ? 'Tap: the class list' : key === 'last' ? 'Tap: newest first, again for oldest first' : `Tap: lowest % on the ${key}s first, again for highest first`;
+    return `<th class="fact-sort${cls}${on ? ' fact-sorted' : ''}" data-sort="${escHtml(key)}" title="${tip}">${label}<span class="fact-sort-arrow">${arrow}</span></th>`;
+  };
+  const head = `<tr>${sortTh('name', 'Student')}${sets.map(set => sortTh(set, set, ' fact-col')).join('')}${sortTh('last', 'Last Practiced')}</tr>`;
+  const rows = people.map(({ name, last, counts }) => {
+    const cells = sets.map((set, k) => {
+      const c = counts[k];
       if (!c.answered) return '<td class="fact-cell fact-empty">·</td>';
       const pct = Math.round(c.right / c.answered * 100);
       const tip = `${factSetLong(set)} — all year: ${c.right} right of ${c.answered} (${pct}%) · each fact counts under both its numbers · ${c.rounds ? `${c.rounds} round${c.rounds > 1 ? 's' : ''} of its own` : 'no rounds of its own'}` +
