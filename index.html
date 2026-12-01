@@ -11458,8 +11458,13 @@ function onQuestion(student) {
 function soFarOfSession(s, max) {
   if (!s || s.status !== 'inprogress') return null;
   const log = eventsOf(s), on = log[log.length - 1];
-  if (!on || on.e !== 'on' || on.cards || Number(on.of) !== Number(max)) return null;
-  const answered = Number(on.q) - 1, right = Number(s.score) || 0;
+  if (!on || on.e !== 'on' || on.cards) return null;
+  // 12/1 (Marcos, a Base Ten Warm-Up try 5 for 5 shown "5/15 (33%)": "what the heck is this?"): a Warm-Up's place counts
+  // its worked examples and steps too ("on 12 of 33" for 15 questions), so the questions answered come from its answer
+  // log (one 'answer' per scored question, each question once). A site with no answer log: the old way (out of the part).
+  const logged = new Set(log.filter(e => e.e === 'answer' && e.id).map(e => e.id)).size;
+  if (Number(on.of) !== Number(max) && !logged) return null;
+  const answered = Number(on.of) === Number(max) ? Number(on.q) - 1 : logged, right = Number(s.score) || 0;
   if (!Number.isInteger(answered) || answered < 1 || right > answered) return null;
   return { right, answered, pct: Math.round(right / answered * 100) };
 }
