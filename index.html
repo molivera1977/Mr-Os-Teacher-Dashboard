@@ -447,6 +447,14 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .fact-table td.fact-part-cell{outline:2px dashed #8e44ad;outline-offset:-3px;}
 .fact-up{color:#1a6a1a;font-size:.6rem;margin-left:2px;}
 .fact-down{color:#aa2222;font-size:.6rem;margin-left:2px;}
+.fact-table td.fact-tap{cursor:pointer;}
+.fact-table td.fact-open{outline:3px solid #2e7d32;outline-offset:-3px;}
+.fact-box{padding:10px 12px;background:var(--surface2);border-radius:10px;}
+.fact-box-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:.88rem;}
+.fact-box-close{background:none;border:1px solid var(--border);border-radius:8px;padding:3px 9px;cursor:pointer;color:var(--muted);font-family:inherit;font-weight:800;}
+.fact-box-facts{display:flex;flex-wrap:wrap;gap:6px;}
+.fact-each{border-radius:8px;padding:4px 8px;font-size:.8rem;font-weight:700;color:#1a2e1a;white-space:nowrap;}
+.fact-box-note{font-size:.75rem;color:var(--muted);font-weight:700;margin-top:6px;}
 .fact-name{background:none;border:none;padding:0;font:inherit;font-weight:800;color:var(--text);cursor:pointer;text-align:left;white-space:nowrap;}
 .fact-name:hover{color:var(--accent);text-decoration:underline;}
 .fact-last{font-size:.75rem;color:var(--muted);white-space:nowrap;}
@@ -1006,8 +1014,8 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
         <div id="factLiveBody"></div>
       </div>
 
-      <div class="section-title">🧮 Latest Accuracy by Fact Set
-        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on each student's most recent session · ▲▼ vs. the time before · <span style="outline:2px dashed #8e44ad;outline-offset:1px;padding:0 3px;">only 1–4</span> = that round was only some of the facts · hover for details · click a name for full history</span>
+      <div class="section-title">🧮 How Well They Know Each Number — all year
+        <span style="font-size:.72rem;color:var(--muted);font-weight:700;">% right on every answer: a number counts its own rounds and its facts in the mixed rounds and All · right/answered under it · a Mix box = those rounds added up · tap a box for each fact · click a name for full history</span>
       </div>
       <div class="grid-wrap fact-grid-wrap" id="factGrid"></div>
 
@@ -4208,6 +4216,90 @@ function renderHome() {
     }).join('')}</tbody></table>`;
 }
 
+// ═══════════════════════════════════════════════════
+//  🧮 HOW WELL THEY KNOW EACH NUMBER (11/30)
+// ═══════════════════════════════════════════════════
+// Marcos 11/30, his screenshot of "Latest Accuracy by Fact Set": "this chart should not be the latest practice. I want
+// each person's cumulative percentage with each number" · "i want to see how well they know each fact".
+// A number's box = every answer on its facts all year: each of its own rounds (right and answered), plus its facts in
+// the mixed rounds and All, one by one from the answer tally (saved since Oct 28 — a mixed round before then saved only
+// its misses, so it cannot be split by number and is left out of the number boxes). A Mix or All box = those rounds
+// added up. Tap a box: that student's facts behind it, each one's right / answered.
+const FACT_NUM_SET = /^\d+$/;
+let factBoxOpen = null;   // { name, set } — the box tapped open
+let factGridOps = [];     // the sessions the grid was drawn from (this site, kind and answer style)
+const factSetShort = set => set.replace(/^All .*/, 'All').replace('Mixed ', 'Mix ');
+const factSetLong  = set => FACT_NUM_SET.test(set) ? `the ${set}s` : set;
+// the number a fact belongs to, as the sites save it: 7 × 5 → 7 · 56 ÷ 7 → 7 · 7 + 3 → 7 · 13 − 7 → 7
+function factTableOf(fact) {
+  const m = /^(\d+)\s*([×÷+−-])\s*(\d+)$/.exec(String(fact).trim());
+  if (!m) return null;
+  return m[2] === '×' || m[2] === '+' ? m[1] : m[3];
+}
+// facts in order: by number, then 0, 1, 2 … (7 × 0, 7 × 1 · 0 ÷ 7, 7 ÷ 7 · 7 − 7, 8 − 7)
+function factOrder(fact) {
+  const m = /^(\d+)\s*([×÷+−-])\s*(\d+)$/.exec(String(fact).trim());
+  if (!m) return [999, 999];
+  const x = Number(m[1]), y = Number(m[3]);
+  return m[2] === '×' || m[2] === '+' ? [x, y] : m[2] === '÷' ? [y, y ? x / y : 0] : [y, x - y];
+}
+// one student's answers behind a box (list = their sessions of this kind, every set)
+function factBoxCounts(list, set) {
+  const c = { right: 0, answered: 0, rounds: 0, noTally: 0, inMix: 0, inMixRight: 0, facts: {}, last: null };
+  const addFact = (fact, rw) => {
+    const r = Number(Array.isArray(rw) ? rw[0] : 0) || 0, w = Number(Array.isArray(rw) ? rw[1] : 0) || 0;
+    const f = c.facts[fact] = c.facts[fact] || [0, 0];
+    f[0] += r; f[1] += w;
+    return [r, w];
+  };
+  const ownRound = s => {
+    c.right += s.correct; c.answered += s.total; c.rounds++; c.last = s;
+    if (s.tally) Object.entries(s.tally).forEach(([fact, rw]) => addFact(fact, rw)); else c.noTally++;
+  };
+  list.forEach(s => {
+    if (s.set === set) return ownRound(s);
+    if (!FACT_NUM_SET.test(set) || FACT_NUM_SET.test(s.set) || !s.tally) return;
+    Object.entries(s.tally).forEach(([fact, rw]) => {
+      if (factTableOf(fact) !== set) return;
+      const [r, w] = addFact(fact, rw);
+      c.right += r; c.answered += r + w; c.inMix += r + w; c.inMixRight += r;
+    });
+  });
+  return c;
+}
+// the row under a student with the facts behind the tapped box
+function factBoxHtml(name, set, c) {
+  const pct = c.answered ? Math.round(c.right / c.answered * 100) : 0;
+  const facts = Object.entries(c.facts).sort((x, y) => { const a = factOrder(x[0]), b = factOrder(y[0]); return a[0] - b[0] || a[1] - b[1]; });
+  const chips = facts.map(([fact, [r, w]]) => {
+    const p = r + w ? Math.round(r / (r + w) * 100) : 0;
+    return `<span class="fact-each" data-fact="${escHtml(fact)}" style="background:${factCellColor(p)}" title="${escHtml(`${fact}: right ${r}, wrong ${w} (${p}%)`)}"><b>${escHtml(fact)}</b> ${r}/${r + w}</span>`;
+  }).join('');
+  const older = c.noTally ? `<div class="fact-box-note">${c.noTally} round${c.noTally > 1 ? 's' : ''} from before Oct 28 saved only the misses — counted in the ${pct}%, not in the facts here.</div>` : '';
+  return `<div class="fact-box"><div class="fact-box-head"><b>${escHtml(name)} · ${escHtml(factSetLong(set))}: ${c.right} of ${c.answered} right all year (${pct}%)</b>` +
+    `<button type="button" class="fact-box-close" data-fact-close="1">✕ Close</button></div>` +
+    (chips ? `<div class="fact-box-facts">${chips}</div>` : '<div class="fact-box-note">No answers saved one by one yet.</div>') + older + `</div>`;
+}
+function drawFactBox() {
+  document.querySelectorAll('#factGrid tr.fact-box-row').forEach(r => r.remove());
+  if (!factBoxOpen) return;
+  const row = [...document.querySelectorAll('#factGrid tr[data-fact-name]')].find(r => r.dataset.factName === factBoxOpen.name);
+  if (!row) { factBoxOpen = null; return; }
+  const c = factBoxCounts(factGridOps.filter(s => s.name === factBoxOpen.name), factBoxOpen.set);
+  if (!c.answered) { factBoxOpen = null; return; }
+  row.insertAdjacentHTML('afterend', `<tr class="fact-box-row"><td colspan="${row.children.length}">${factBoxHtml(factBoxOpen.name, factBoxOpen.set, c)}</td></tr>`);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#factGrid [data-fact-close]')) { factBoxOpen = null; document.querySelectorAll('#factGrid .fact-open').forEach(x => x.classList.remove('fact-open')); drawFactBox(); return; }
+  const td = e.target.closest('#factGrid td.fact-tap');
+  if (!td) return;
+  const again = factBoxOpen && factBoxOpen.name === td.dataset.name && factBoxOpen.set === td.dataset.set;
+  factBoxOpen = again ? null : { name: td.dataset.name, set: td.dataset.set };
+  document.querySelectorAll('#factGrid .fact-open').forEach(x => x.classList.remove('fact-open'));
+  if (!again) td.classList.add('fact-open');
+  drawFactBox();
+});
+
 function renderFacts() {
   renderFactAssign();
   renderRightNow(dashData[factSite] || [], { wrap: 'factLiveWrap', subtitle: 'factLiveSubtitle', body: 'factLiveBody', auto: 'factLiveAuto', game: () => factSite });
@@ -4233,33 +4325,31 @@ function renderFacts() {
     <div class="stat-card"><div class="stat-num">${thisWeek.length}</div><div class="stat-label">Sessions (last 7 days)</div></div>
     <div class="stat-card"><div class="stat-num">${answered ? Math.round(right / answered * 100) + '%' : '—'}</div><div class="stat-label">Class Accuracy</div></div>`;
 
-  // Latest (and previous) session per student per set, for the current operation
-  const byKey = {};
-  all.filter(s => s.op === factOp).forEach(s => {
-    const k = s.name + '|' + s.set;
-    (byKey[k] = byKey[k] || []).push(s);
-  });
-
+  // 🧮 11/30: each student's answers all year, by number (factBoxCounts) — not the latest round
+  const opAll  = all.filter(s => s.op === factOp);
   const guests = [...new Set(all.map(s => s.name))].filter(n => !ROSTER.includes(n));
   const names  = [...ROSTER, ...guests];
-  const head = `<tr><th>Student</th>${factSetsFor(factSite).map(set => `<th class="fact-col">${set.replace(/^All .*/, 'All').replace('Mixed ', 'Mix ')}</th>`).join('')}<th>Last Practiced</th></tr>`;
+  const sets   = factSetsFor(factSite);
+  const head = `<tr><th>Student</th>${sets.map(set => `<th class="fact-col">${factSetShort(set)}</th>`).join('')}<th>Last Practiced</th></tr>`;
   const rows = names.map(name => {
     const mine = all.filter(s => s.name === name);
     const last = mine[mine.length - 1];
-    const cells = factSetsFor(factSite).map(set => {
-      const list = byKey[name + '|' + set];
-      if (!list) return '<td class="fact-cell fact-empty">·</td>';
-      // part of a set (11/17, Marcos: "yes" to marking it): a round on only some facts ("7 × 1 to 7 × 4") says so under its
-      // score, and ▲▼ compares it with the last round on the same facts — a third never passes for the whole set
-      const cur = list[list.length - 1], prev = list.slice(0, -1).filter(s => s.part === cur.part).pop();
-      const part = cur.part ? cur.part.replace('-', '–') : '';
-      const arrow = !prev ? '' : cur.percent > prev.percent ? '<span class="fact-up">▲</span>' : cur.percent < prev.percent ? '<span class="fact-down">▼</span>' : '';
-      const tip = `${set}${part ? ` — only ${part} of it` : ''} — latest: ${cur.correct} right, ${cur.total - cur.correct} wrong (${cur.percent}%)${cur.timed ? ', timed' : ''}${cur.choice ? ', multiple choice' : ', typed'} on ${fmtWhen(cur.started)} · ${list.length} session${list.length > 1 ? 's' : ''}`;
-      return `<td class="fact-cell${part ? ' fact-part-cell' : ''}" style="background:${factCellColor(cur.percent)}" title="${escHtml(tip)}">${cur.percent}${arrow}<div class="fact-sub">${cur.correct}✓</div>${part ? `<div class="fact-part">only ${part}</div>` : ''}</td>`;
+    const mineOp = opAll.filter(s => s.name === name);
+    const cells = sets.map(set => {
+      const c = factBoxCounts(mineOp, set);
+      if (!c.answered) return '<td class="fact-cell fact-empty">·</td>';
+      const pct = Math.round(c.right / c.answered * 100);
+      const tip = `${factSetLong(set)} — all year: ${c.right} right of ${c.answered} (${pct}%) · ${c.rounds ? `${c.rounds} round${c.rounds > 1 ? 's' : ''} of its own` : 'no rounds of its own'}` +
+        (c.inMix ? ` · ${c.inMixRight} of ${c.inMix} more in the mixed rounds and All` : '') +
+        (c.last ? ` · latest round ${fmtWhen(c.last.started)}: ${c.last.correct} of ${c.last.total}` : '') + ' · tap for each fact';
+      const open = factBoxOpen && factBoxOpen.name === name && factBoxOpen.set === set;
+      return `<td class="fact-cell fact-tap${open ? ' fact-open' : ''}" data-name="${escHtml(name)}" data-set="${escHtml(set)}" style="background:${factCellColor(pct)}" title="${escHtml(tip)}">${pct}<div class="fact-sub">${c.right}/${c.answered}</div></td>`;
     }).join('');
-    return `<tr><td><button class="fact-name" data-name="${escHtml(name)}">${escHtml(name)}</button></td>${cells}<td class="fact-last">${last ? fmtWhen(last.started) : '<span style="opacity:.5">never</span>'}</td></tr>`;
+    return `<tr data-fact-name="${escHtml(name)}"><td><button class="fact-name" data-name="${escHtml(name)}">${escHtml(name)}</button></td>${cells}<td class="fact-last">${last ? fmtWhen(last.started) : '<span style="opacity:.5">never</span>'}</td></tr>`;
   }).join('');
+  factGridOps = opAll;
   document.getElementById('factGrid').innerHTML = `<table class="grid-table fact-table"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  drawFactBox();   // 🧮 11/30: a tapped box stays open through the 30 s update
 
   renderFactHeatmap();
   renderFactStudent();
