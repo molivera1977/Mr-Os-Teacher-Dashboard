@@ -10058,7 +10058,11 @@ function tryMarks(s, ids, game) {
 function triesHtml(student, game = currentGame) {
   const max = MAX_SCORES[game] || 100;
   const ids = gridQuestionIds(game);
-  const tries = (student.sessions || []).map((s, i) => ({ s, i })).reverse();   // newest first
+  // newest first BY TIME (12/1, Marcos: "why are they out of order? Shouldn't the tries go according to chronological
+  // order?"): a try still going is saved on the student's first row (the site re-uses it), so the sheet's row order is
+  // not the order of the tries. Each line's own time (its last save) decides; the row order only breaks a tie.
+  const when = s => { const d = sessionDate(s); return d ? d.getTime() : -Infinity; };
+  const tries = (student.sessions || []).map((s, i) => ({ s, i })).sort((a, b) => (when(b.s) - when(a.s)) || (b.i - a.i));
   return `<div class="tr-box"><div class="tr-head">${escHtml(student.name)} · ${tries.length} ${tries.length === 1 ? 'try' : 'tries'}, newest first${ids.length ? ' · tap a box for that question' : ''}</div>` +
     tries.map(({ s, i }) => {
       const done = s.status === 'complete';
