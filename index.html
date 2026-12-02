@@ -8391,7 +8391,7 @@ function liveStudent(name, rows, screens, cfg) {
       : answered ? `Question ${Math.min(answered + 1, total || answered + 1)} of ${total}`   // the old page: the one after those answered
       : 'Just started';
     const said = !done && on && on.say ? String(on.say) : '';
-    const row = { ...base, marks: boxes, worked, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
+    const row = { ...base, v: tryVersion(newest), marks: boxes, worked, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
       step: [cfg.labels[newest.game] || newest.game, String(newest.form || '').replace(/ · .*/, '')].filter(Boolean).join(' · '), waiting: false, done };
     // a place in words with nothing answered yet (a practice step): no "0 of 0 right", no "no questions answered yet";
     // QPS's step line is the row's own words ("Stop 6 Bossy R · Check"), not cut at the first " · "
@@ -8499,7 +8499,9 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
             + (m !== 'miss' && x.rightAnswer && x.rightAnswer[openId] ? `<div><span class="lb-right">✓ ${pickWord} ${escHtml(x.rightAnswer[openId])}</span></div>` : '');
         const note = x.worked.has(openId) ? `<div class="lb-note">Worked out from the score: the ${escHtml(String(x.step || '').split(' · ').pop() || 'part')} asks its questions in order, and ${escHtml(boxName(openId))} was not missed.</div>`
           : m === 'miss' && !own.some(e => e.pick) ? '<div class="lb-note">What they picked was not saved.</div>' : '';
-        box = `<div class="live-box"><div class="lb-head">${escHtml(boxName(openId))} · ${markSays[m]}</div>${lines}${note}</div>`;
+        const rep = SKILL_REPORTS[x.game];
+        const pic = rep && rep.site ? pictureTagOf(rep.site, rep.form, openId, x.v) : '';   // 🖼️ 12/2 (a question with none shows none)
+        box = `<div class="live-box"><div class="lb-head">${escHtml(boxName(openId))} · ${markSays[m]}</div>${lines}${pic}${note}</div>`;
       }
       // MISSED SO FAR, one question a line (11/23): ✗ what they picked · ✓ the right answer; a table: a line per wrong row
       const missedIds = [...x.marks].filter(([, m]) => m === 'miss').map(([id]) => id);   // 👆 11/26: a line opens its question
@@ -8825,6 +8827,7 @@ function toggleQbqChoices(rowEl) {
 
 // ── Answer choices, explanation and passage from the student review's own data file ──
 const reviewFormCache = {};
+const reviewFormReady = {};   // the files already here, by address (a picture drawn again draws at once)
 let skillQuestionPicks = {};
 // Sites whose question file isn't data/form_x.js → window.FORM_X. `adapt` turns the
 // file's globals into the { items, passages } shape findReviewElement reads.
@@ -9538,10 +9541,14 @@ function ifiForm(box, form) {
   if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // as on the math sites: each take = its list of questions
   return data;
 }
-function loadReviewForm(site, form) {
+function reviewFormUrl(site, form) {
   const custom = REVIEW_FILES[site];
   const file = custom ? (typeof custom.file === 'function' ? custom.file(form) : custom.file) : `data/form_${form.toLowerCase()}.js`;
-  const url = `https://mroteacher.com/${site}/${file}`;
+  return `https://mroteacher.com/${site}/${file}`;
+}
+function loadReviewForm(site, form) {
+  const custom = REVIEW_FILES[site];
+  const url = reviewFormUrl(site, form);
   if (!reviewFormCache[url]) {
     reviewFormCache[url] = fetch(url, { cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
@@ -9551,9 +9558,11 @@ function loadReviewForm(site, form) {
         const box = {};
         new Function('window', src)(box);
         const data = custom ? custom.adapt(box, form) : box['FORM_' + form];
-        if (!data) throw new Error((custom ? file : 'FORM_' + form) + ' not found');
+        if (!data) throw new Error(`${url} (form ${form}) not found`);
         // math-module-2 (10/16): a retry gets new numbers — FORM_X_V holds every version (version 1 = FORM_X)
         if (!custom && Array.isArray(box['FORM_' + form + '_V'])) data.versions = box['FORM_' + form + '_V'];
+        data.from = { site, form };   // 🖼️ 12/2: whose drawing code its pictures use
+        reviewFormReady[url] = data;
         return data;
       })
       .catch(err => { delete reviewFormCache[url]; throw err; });
@@ -9587,13 +9596,13 @@ function choiceText(html) {
   return t.value.replace(/\s+/g, ' ').trim();
 }
 
-function reviewElementHtml(found, picks = [], { showQ = false } = {}) {
+function reviewElementHtml(found, picks = [], { showQ = false, pic = '' } = {}) {
   // Content comes from Mr. O's own review files and is written as HTML (e.g. &#9723;).
   const { kind, el, item, passage } = found;
   const known = picks.filter(p => p.picked != null);
   const pickedBy = ans => known.filter(p => choiceText(p.picked) === choiceText(ans)).map(p => p.name);
   // 11/26: the question in this version's own words, when the box shows a version (questionBoxHtml)
-  const q = showQ && el && el.q && kind !== 'grid' && kind !== 'symbol' ? `<div class="qx-line qx-q">${String(el.q).replace(/\*\*/g, '')}</div>` : '';   // 12/2: the reading sites' ** marks are theirs to draw
+  const q = (showQ && el && el.q && kind !== 'grid' && kind !== 'symbol' ? `<div class="qx-line qx-q">${String(el.q).replace(/\*\*/g, '')}</div>` : '') + pic;   // 12/2: the reading sites' ** marks are theirs to draw · 🖼️ its picture
   // the wrong choice most picked (2 or more), marked
   const topOf = counts => { const m = Math.max(0, ...counts); return m >= 2 ? m : 0; };
   let body = '';
@@ -9618,7 +9627,7 @@ function reviewElementHtml(found, picks = [], { showQ = false } = {}) {
   } else if (kind === 'grid') {
     const wrongAns = (item.cols || ['True', 'False']).find(c => c !== el.answer);
     const names = wrongAns ? pickedBy(wrongAns) : [];
-    body = `<div class="qx-line">${item.q}</div><div class="qx-line">“${el.text}” → <span class="qx-right qx-pill">${escHtml(el.answer)} ✅</span></div>` +
+    body = `<div class="qx-line">${item.q}</div>${pic}<div class="qx-line">“${el.text}” → <span class="qx-right qx-pill">${escHtml(el.answer)} ✅</span></div>` +
       (!names.length ? '' : names.length === 1 ? `<div class="qx-who">👈 answered ${escHtml(wrongAns)}: ${escHtml(names[0])}</div>`
         : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`);
   } else if (kind === 'symbol') {
@@ -9626,7 +9635,7 @@ function reviewElementHtml(found, picks = [], { showQ = false } = {}) {
     const top = topOf(wrong.map(s => pickedBy(s).length));
     const wrongPicks = wrong.map(s => { const names = pickedBy(s); return names.length
       ? `<div class="qx-who${names.length > 1 ? ' qx-group' : ''}${top && names.length === top ? ' qx-top' : ''}">👈 chose ${escHtml(s)}: ${names.length > 1 ? `<b class="qx-n">${names.length}</b> ` : ''}${names.map(escHtml).join(', ')}${top && names.length === top ? MOST_PICKED : ''}</div>` : ''; }).join('');
-    body = `<div class="qx-line">${el.q}</div><div class="qx-line">Correct: <span class="qx-right qx-pill">${el.answer} ✅</span></div>${wrongPicks}`;
+    body = `<div class="qx-line">${el.q}</div>${pic}<div class="qx-line">Correct: <span class="qx-right qx-pill">${el.answer} ✅</span></div>${wrongPicks}`;
   } else {
     // a typed answer: the same answer once, with how many and who (6,378 = 6378), the mistake the site names for it
     body = q + `<div class="qx-line">Correct answer: <span class="qx-right qx-pill">${el.answer ?? '—'} ✅</span></div>` + typedPickLines(known, el);
@@ -9651,6 +9660,108 @@ function fillQuestionExtras(container, site, form) {
     slots.forEach(slot => { slot.innerHTML = '<div class="qx-note">Couldn’t load the answer choices — check the connection and try again.</div>'; });
   });
 }
+
+// ═══════════════════════════════════════════════════
+//  🖼️ QUESTION PICTURES (12/2)
+// ═══════════════════════════════════════════════════
+// Marcos 12/2, after the question words came to every box: "Yes, add pictures". A site saves a picture as numbers and its
+// own code draws it, so the dashboard runs that site's OWN drawing code (never a copy, so the two cannot disagree) in a
+// sealed box with that site's OWN colors: nothing of it reaches the rest of the page. Nothing loads until a question with
+// a picture is opened; each site's code then loads once.
+//   pic    = Base Ten, Modules 2, 3, 5 (visuals.js)      line = Rounding Quiz 2's number line (a function in its script.js)
+//   figure = a Read Literary story's picture             pv   = Rounding Quiz 1's place-value chart (the same)
+// A function taken out of a site's script.js: each piece is a top-level line or function, found by its first words.
+function drawerFrom(src, pieces, name) {
+  const code = pieces.map(re => { const m = re.exec(src); if (!m) throw new Error(`${name}: ${re} not found`); return m[0]; }).join('\n');
+  return new Function(`${code}\nreturn ${name};`)();
+}
+const PICTURE_KINDS = {
+  pic:    { file: 'visuals.js', of: item => item.pic,
+    drawer: src => { const box = {}; new Function('window', src)(box); return box.M2V.picHTML; } },
+  line:   { file: 'script.js', of: item => item.line,
+    drawer: src => drawerFrom(src, [/^const fmtNum = .*$/m, /^function numberLineSVG\([\s\S]*?^\}/m], 'numberLineSVG') },
+  pv:     { file: 'script.js', of: item => item.pv,
+    drawer: src => drawerFrom(src, [/^const PV_PLACES = .*$/m, /^function placeValueHTML\([\s\S]*?^\}/m], 'placeValueHTML') },
+  // the drawing is in the story's own file (Mr. O's SVG)
+  figure: { file: '', of: (item, passage) => (item.showFigure && passage && passage.figure && passage.figure.svg ? passage.figure : null),
+    drawer: () => fig => `<figure class="story-figure" role="img" aria-label="${escHtml(fig.alt || fig.caption || 'Picture')}">${fig.svg}${fig.caption ? `<figcaption>${escHtml(fig.caption)}</figcaption>` : ''}</figure>` },
+};
+// the picture of question `id` in version `v` (0 = the part has one version): { kind, from }, or null
+function pictureOf(data, id, v = 0) {
+  const versions = data && Array.isArray(data.versions) && data.versions.length > 1 && data.versions;
+  if (versions && !(v > 0 && v <= versions.length)) return null;   // which version is not known: no picture beats a wrong one
+  const items = versions ? versions[v - 1] || [] : Array.isArray(data) ? data : (data && data.items) || [];
+  const item = items.find(q => q.id === String(id).replace(/\.\w+$/, ''));
+  if (!item) return null;
+  const passage = data.passages && item.p != null ? data.passages[item.p] : null;
+  for (const [kind, k] of Object.entries(PICTURE_KINDS)) {
+    const from = k.of(item, passage);
+    if (from) return { kind, from };
+  }
+  return null;
+}
+const pictureTagOf = (site, form, id, v) => `<q-picture data-site="${escHtml(site)}" data-form="${escHtml(form)}" data-id="${escHtml(id)}" data-v="${Number(v) || 0}"></q-picture>`;
+const pictureTag = (data, id, v = 0) => (data && data.from && pictureOf(data, id, v) ? pictureTagOf(data.from.site, data.from.form, id, v) : '');
+// A site's drawing code and colors, loaded once ({ draw, sheet }); a file that did not open is asked for again next time
+const pictureKits = {}, pictureKitReady = {};
+const siteText = async (site, file) => {
+  const r = await fetch(`https://mroteacher.com/${site}/${file}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`${site}/${file}: HTTP ${r.status}`);
+  return r.text();
+};
+function loadPictureKit(site, kind) {
+  const key = `${site}|${kind}`, k = PICTURE_KINDS[kind];
+  if (!pictureKits[key]) {
+    pictureKits[key] = Promise.all([k.file ? siteText(site, k.file) : '', siteText(site, 'style.css')])
+      .then(([src, css]) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css.replace(/:root\b/g, ':host'));
+        return (pictureKitReady[key] = { draw: k.drawer(src), sheet });
+      })
+      .catch(err => { delete pictureKits[key]; throw err; });
+  }
+  return pictureKits[key];
+}
+// the sealed box's own rules: the sites' letters and line height, the dashboard's width (in the box, the site's are not set)
+const PICTURE_BASE = new CSSStyleSheet();
+PICTURE_BASE.replaceSync(`:host { display: block; max-width: 600px; margin: 6px 0 8px; font: 400 16px/1.6 "Comic Sans MS", "Comic Sans", cursive, sans-serif; color: #333; text-align: left; }
+  :host([hidden]) { display: none; }
+  #q-visual { margin: 0; }
+  .pic-note { font: 700 .78rem/1.45 Nunito, sans-serif; color: #6b7280; }`);
+const PICTURE_FAILED = 'Couldn’t load the picture — check the connection and try again.';
+class QuestionPicture extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).adoptedStyleSheets = [PICTURE_BASE];
+    this.hidden = true;
+    const { site, form, id, v } = this.dataset;
+    const data = reviewFormReady[reviewFormUrl(site, form)];
+    const pic = data && pictureOf(data, id, Number(v));
+    const kit = pic && pictureKitReady[`${site}|${pic.kind}`];
+    if (kit) { this.show(kit, pic); return; }   // already here: drawn at once, so an update does not jump
+    this.load(site, form, id, Number(v));
+  }
+  async load(site, form, id, v) {
+    let pic = null;
+    try {
+      pic = pictureOf(await loadReviewForm(site, form), id, v);
+      if (pic) this.show(await loadPictureKit(site, pic.kind), pic);
+    } catch (err) {
+      console.error('question picture', site, id, err);
+      if (pic) this.say(PICTURE_FAILED);   // the question's own file not opening is already said by its box
+    }
+  }
+  show(kit, pic) {
+    this.shadowRoot.adoptedStyleSheets = [kit.sheet, PICTURE_BASE];
+    this.shadowRoot.innerHTML = `<div id="q-visual">${kit.draw(pic.from)}</div>`;
+    this.hidden = false;
+  }
+  say(words) {
+    this.shadowRoot.innerHTML = `<div class="pic-note">${escHtml(words)}</div>`;
+    this.hidden = false;
+  }
+}
+customElements.define('q-picture', QuestionPicture);
 
 // ═══════════════════════════════════════════════════
 //  🔎 EVERY QUESTION BOX: EACH STUDENT'S OWN VERSION · THE PICKS COUNTED (11/26)
@@ -9724,7 +9835,7 @@ function tableQuestionHtml(data, id, picks = [], { single = false, v = 0 } = {})
         : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`;
       return `<div class="qx-line${names.length ? ' qx-row-miss' : ''}">Row ${i + 1}: “${rw.text}” → <span class="qx-right qx-pill">${escHtml(rw.answer)} ✅</span></div>${said}`;
     }).join('');
-    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${item.q}</div>${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
+    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${item.q}</div>${pictureTag(data, id, versions ? n : 0)}${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
   }).join('') || NO_QUESTION_HTML;
 }
 // one try's pick on question `id` (a table: its missed statements), placed for questionBoxHtml
@@ -9740,7 +9851,7 @@ function questionBoxHtml(data, id, picks = [], { single = false, v = 0, showQ = 
   const versions = data && Array.isArray(data.versions) && data.versions.length > 1 ? data.versions : null;
   if (!versions) {
     const f = findReviewElement(data, id);
-    return f ? reviewElementHtml(f, picks, { showQ }) : NO_QUESTION_HTML;
+    return f ? reviewElementHtml(f, picks, { showQ, pic: pictureTag(data, id) }) : NO_QUESTION_HTML;
   }
   const byV = new Map();
   picks.forEach(p => { const n = versionOfPick(versions, id, p); if (!byV.has(n)) byV.set(n, []); byV.get(n).push(p); });
@@ -9752,7 +9863,7 @@ function questionBoxHtml(data, id, picks = [], { single = false, v = 0, showQ = 
     const names = who.map(p => escHtml(p.name));
     const label = single ? (names.length ? `The version ${names[0]} had: version ${n}` : `The version they had: version ${n}`)
       : names.length ? `Version ${n} · ${names.join(', ')} had this one` : `Version ${n} of this question · each retry has its own numbers`;
-    return `<div class="qx-ver"><div class="qx-ver-head">${label}</div>${reviewElementHtml(f, who, { showQ: true })}</div>`;
+    return `<div class="qx-ver"><div class="qx-ver-head">${label}</div>${reviewElementHtml(f, who, { showQ: true, pic: pictureTag(data, id, n) })}</div>`;
   }).join('');
   return html || NO_QUESTION_HTML;
 }
