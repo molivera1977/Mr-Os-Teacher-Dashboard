@@ -9194,7 +9194,9 @@ REVIEW_FILES['rad-practice'] = {
       ...(a.items || []).map(it => {
         const choices = a.kind === 'color' ? ['R — Restate', 'A — Answer', 'D — Detail'] : it.choices;
         const right = a.kind === 'color' ? 'RAD'.indexOf(it.shown.mark) : (it.answer == null ? 0 : it.answer);
-        return { id: it.id, q: it.q || '', choices, answer: choices[right], explanation: it.why };
+        // 12/2: Color-Check's questions are a colored box on the site; here they are said in words
+        const said = it.q ? it.q : escHtml((RADP_QUESTION_BANKS[`rad-practice-${a.kind}`] || {})[it.id] || '');
+        return { id: it.id, q: said, choices, answer: choices[right], explanation: it.why };
       }),
       ...(a.groups || []).flatMap(g => g.steps.map(s => Object.assign(
         { id: s.id, q: g.ask, choices: s.choices, answer: s.choices[s.answer == null ? 0 : s.answer], explanation: s.why },
@@ -9591,7 +9593,7 @@ function reviewElementHtml(found, picks = [], { showQ = false } = {}) {
   const known = picks.filter(p => p.picked != null);
   const pickedBy = ans => known.filter(p => choiceText(p.picked) === choiceText(ans)).map(p => p.name);
   // 11/26: the question in this version's own words, when the box shows a version (questionBoxHtml)
-  const q = showQ && el && el.q && kind !== 'grid' && kind !== 'symbol' ? `<div class="qx-line qx-q">${el.q}</div>` : '';
+  const q = showQ && el && el.q && kind !== 'grid' && kind !== 'symbol' ? `<div class="qx-line qx-q">${String(el.q).replace(/\*\*/g, '')}</div>` : '';   // 12/2: the reading sites' ** marks are theirs to draw
   // the wrong choice most picked (2 or more), marked
   const topOf = counts => { const m = Math.max(0, ...counts); return m >= 2 ? m : 0; };
   let body = '';
@@ -9733,12 +9735,12 @@ function pickOfMissed(name, missed, picks, said, v, id) {
 // The question box for `id`. No versions: as before. Versions: one part per version a student had, their picks under
 // it, labeled; `single` = one student's own box ("The version Ava had: version 2"); `v` = their version when they got
 // it right (no pick to place them).
-function questionBoxHtml(data, id, picks = [], { single = false, v = 0 } = {}) {
+function questionBoxHtml(data, id, picks = [], { single = false, v = 0, showQ = false } = {}) {
   if (partIdsOf(data, id).length > 1) return tableQuestionHtml(data, id, picks, { single, v });   // ▦ 11/30
   const versions = data && Array.isArray(data.versions) && data.versions.length > 1 ? data.versions : null;
   if (!versions) {
     const f = findReviewElement(data, id);
-    return f ? reviewElementHtml(f, picks) : NO_QUESTION_HTML;
+    return f ? reviewElementHtml(f, picks, { showQ }) : NO_QUESTION_HTML;
   }
   const byV = new Map();
   picks.forEach(p => { const n = versionOfPick(versions, id, p); if (!byV.has(n)) byV.set(n, []); byV.get(n).push(p); });
@@ -9870,7 +9872,9 @@ function partIdsOf(data, id) {
 function gridQuestionHtml(data, id, rows, single) {
   if (partIdsOf(data, id).length > 1) return tableBoxHtml(data, id, rows, single);
   const who = rows.filter(r => r.missed.has(id)).map(r => pickOfTry(r.name, r.sess, id));
-  return single ? questionBoxHtml(data, id, who, { single: true, v: tryVersion(rows[0].sess) }) : questionBoxHtml(data, id, who);
+  // 12/2 (Marcos, a Test Form A box: "why am i not seeing the question?"): nothing around these boxes says the
+  // question, so the box always does — a part with one version (every test) used to leave it out
+  return single ? questionBoxHtml(data, id, who, { single: true, v: tryVersion(rows[0].sess), showQ: true }) : questionBoxHtml(data, id, who, { showQ: true });
 }
 function tableBoxHtml(data, id, rows, single) {
   // ▦ 11/30: drawn by tableQuestionHtml, the same table box as Standards & Skills and the student window
