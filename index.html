@@ -164,6 +164,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
 .tr-sq{font:inherit;font-size:.72rem;font-weight:800;width:26px;height:24px;border-radius:6px;border:1px solid var(--border);cursor:pointer;background:#e8f5e9;color:var(--green);}
 .tr-sq.miss{background:#ffebee;color:var(--red);} .tr-sq.open{outline:3px solid var(--accent);}
 .tr-sq.none{background:var(--surface);color:var(--muted);} .tr-sq.worked{border-style:dashed;}
+.tr-sq.back{width:auto;padding:0 6px;} .tr-plus{margin-left:3px;color:var(--green);}
 .tr-note{font-size:.78rem;font-weight:700;color:var(--muted);margin-top:4px;}
 .tr-qbox{margin-top:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
 .live-name-btn{font:inherit;font-weight:inherit;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;text-decoration:underline dotted;}
@@ -8365,7 +8366,7 @@ function liveStudent(name, rows, screens, cfg) {
     const rowRight = Number(newest.score) || 0;
     // half a point back on a Warm-Up follow-up (MM4 + MM5, 11/23) is in the score but is not a question answered: 2 right
     // + ½ back + 1 missed = 2½ of 3, not "2.5 of 3.5" with "+0.5 right on the older page" (11/24)
-    const halfBack = events.reduce((n, e) => n + (e && e.e === 'twin' ? Number(e.pts) || 0 : 0), 0);
+    const back = wonBack(events), halfBack = wonTotal(back);
     const answered = Math.floor(rowRight - halfBack + 1e-9) + [...boxes.values()].filter(m => m === 'miss').length;
     // 🟩 WORKED OUT (11/23, Mrs. Wright's Class Scores): answers with no box (a page with no answer log) on a part that asks
     // its scored questions in order (LIVE_IN_ORDER): the first `answered` were answered, and each one not missed was right.
@@ -8391,7 +8392,7 @@ function liveStudent(name, rows, screens, cfg) {
       : answered ? `Question ${Math.min(answered + 1, total || answered + 1)} of ${total}`   // the old page: the one after those answered
       : 'Just started';
     const said = !done && on && on.say ? String(on.say) : '';
-    const row = { ...base, v: tryVersion(newest), marks: boxes, worked, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
+    const row = { ...base, v: tryVersion(newest), marks: boxes, worked, back, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
       step: [cfg.labels[newest.game] || newest.game, String(newest.form || '').replace(/ · .*/, '')].filter(Boolean).join(' · '), waiting: false, done };
     // a place in words with nothing answered yet (a practice step): no "0 of 0 right", no "no questions answered yet";
     // QPS's step line is the row's own words ("Stop 6 Bossy R · Check"), not cut at the first " · "
@@ -8487,7 +8488,7 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         rightOf(id, m) ? `<span class="lb-right">✓ right ${escHtml(rightOf(id, m))}</span>` : ''].filter(Boolean).join(' · ');
       const isOpen = id => !!open && open.name === x.name && open.id === id;
       const chips = [...x.marks].map(([id, m]) =>
-        `<button type="button" class="live-chip ${m}${x.worked.has(id) ? ' worked' : ''}${isOpen(id) ? ' open' : ''}" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(id)}" aria-expanded="${isOpen(id)}" title="${escHtml(`${id} · ${x.worked.has(id) ? 'right (worked out)' : markTip[m]}${qText(id) !== id ? ' · ' + qText(id) : ''}`)}">${escHtml(boxName(id))} ${markLabel[m]}</button>`).join('');
+        `<button type="button" class="live-chip ${m}${x.worked.has(id) ? ' worked' : ''}${isOpen(id) ? ' open' : ''}" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(id)}" aria-expanded="${isOpen(id)}" title="${escHtml(`${id} · ${x.worked.has(id) ? 'right (worked out)' : markTip[m]}${qText(id) !== id ? ' · ' + qText(id) : ''}`)}">${escHtml(boxName(id))} ${markLabel[m]}${m === 'miss' && x.back && x.back[id] ? ` +${halfStr(x.back[id])}` : ''}</button>`).join('');
       const openId = [...x.marks.keys()].find(isOpen);
       let box = '';
       if (openId) {
@@ -8514,6 +8515,7 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         if (own.length > 1) return `${escHtml(boxName(id))}${sep}${own.map(e => `<span class="lm-row">${one(e)}</span>`).join('')}`;
         return labelOf(id, own[0]) ? `${escHtml(boxName(id))}${sep}${one(own[0])}` : [escHtml(boxName(id)), pickRight(id, own[0])].filter(Boolean).join(' — ');
       });
+      const won = wonText(x.right, wonTotal(x.back));
       const pct = x.answered ? Math.round((x.right / x.answered) * 100) : null;
       const pctCls = isBaseTen(x.game || game) ? nbtTone(pct, { hi: "p-hi", mid: "p-mid", bad: "p-bad" }) : pct >= 80 ? 'p-hi' : pct >= 60 ? 'p-mid' : pct >= 40 ? 'p-low' : 'p-bad';
       return `<div class="live-row${x.waiting ? ' waiting' : ''}">
@@ -8521,7 +8523,7 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         <div class="live-where">${x.step ? `<small>${escHtml(x.step)}</small>` : ''}${escHtml(x.where)}
           ${x.detail ? `<small class="live-detail">${escHtml(x.detail)}</small>` : ''}
           ${x.waiting ? '<div class="live-wait">⏸ Waiting for you to say they can go on</div>' : ''}
-          ${x.quiet ? '' : `<small>${halfStr(x.right)} of ${x.answered} right${x.done ? '' : ' so far'}${pct == null ? '' : `<span class="live-pct ${pctCls}">${pct}%</span>`}</small>`}</div>
+          ${x.quiet ? '' : `<small>${halfStr(x.right)} of ${x.answered} ${won ? 'points' : 'right'}${x.done ? '' : ' so far'}${pct == null ? '' : `<span class="live-pct ${pctCls}">${pct}%</span>`}</small>${won ? `<small class="live-won">${won}</small>` : ''}`}</div>
         <div><div class="live-chips">${chips || (x.quiet ? '' : (x.unboxed || x.answered ? '' : '<span class="live-when">no questions answered yet</span>'))}${x.unboxed ? `<span class="live-when live-unboxed">+${x.unboxed} right on the older page (no box)</span>` : ''}</div>
           ${box}
           ${missed.length ? `<div class="live-missed"><div class="live-missed-title">Missed so far</div><ul>${missed.map((l, k) => `<li class="lm-tap" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(missedIds[k])}" title="Tap: open this question">${l}</li>`).join('')}</ul></div>` : ''}</div>
@@ -8530,7 +8532,7 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
     document.getElementById(at.body).innerHTML = `
       <div class="live-head">
         <label><input type="checkbox" id="${at.auto}" ${autoOn ? 'checked' : ''} onchange="setLiveAuto(this.checked)"/> Keep this up to date (every 30 s)</label>
-        <span>${cfg.legend || `✓ right${cfg.group ? '' : ' · 2nd = right on the second try'} · ✗ missed${people.some(x => x.worked.size) ? ' · dashed ✓ = worked out from the score' : ''} · tap a box for the question`}</span>
+        <span>${cfg.legend || `✓ right${cfg.group ? '' : ' · 2nd = right on the second try'} · ✗ missed${people.some(x => x.worked.size) ? ' · dashed ✓ = worked out from the score' : ''}${people.some(x => wonTotal(x.back)) ? ' · +½ / +1 = won back on “try one like it”' : ''} · tap a box for the question`}</span>
       </div>${rows}`;
     wrap.style.display = 'block';
   });
@@ -10052,7 +10054,8 @@ function goingScoreText(student, max) {
   const ids = new Set(eventsOf(s).filter(e => e && e.e === 'answer' && e.id).map(e => e.id));
   const right = Number(s.score) || 0;
   const sf = ids.size && right <= ids.size ? { right, answered: ids.size, pct: Math.round(right / ids.size * 100) } : soFarOfSession(s, max);
-  return sf ? `${halfStr(sf.right)} of ${sf.answered} right (${sf.pct}%)` : '';
+  const won = sf ? wonText(right, wonTotal(wonBack(eventsOf(s)))) : '';
+  return sf ? `${halfStr(sf.right)} of ${sf.answered} ${won ? 'points' : 'right'} (${sf.pct}%)${won ? `: ${won}` : ''}` : '';
 }
 const workingNote = (student, max) => [onQuestion(student), goingScoreText(student, max)].filter(Boolean).join(' · ');
 
@@ -10150,6 +10153,26 @@ function openDetailOn(game, name) {
   if (game && game !== currentGame && dashData[game]) { familyChooserOpen = null; currentGame = game; renderAssignment(); }
   openDetail(name);
 }
+// ➕ POINTS WON BACK (12/3, Marcos, a Warm-Up try with two ✗ and "100% so far, 5 of 5": "this doesnt make sense"): a missed
+// Warm-Up question's two follow-ups ("try one like it", MM4 + MM5) give back ½ point each. They are in the score, so
+// wherever the score shows beside the ✗ boxes, say it: 3 right + 2 won back = 5 of 5, and the ✗ box says +1.
+// question id → the points its right follow-ups gave back
+function wonBack(events) {
+  const back = {}, seen = new Set();
+  (events || []).forEach(e => {
+    if (!e || e.e !== 'twin' || !e.of || !(Number(e.pts) > 0) || seen.has(`${e.at}|${e.id}`)) return;
+    seen.add(`${e.at}|${e.id}`);
+    back[e.of] = (back[e.of] || 0) + Number(e.pts);
+  });
+  return back;
+}
+const wonTotal = back => Object.values(back || {}).reduce((n, v) => n + v, 0);
+// "3 right + 2 won back" — '' when nothing was won back, or the parts do not add up to the score (an older page's log)
+function wonText(score, won, firstTry) {
+  const right = Number(score) - won;
+  if (!(won > 0) || right < 0 || !Number.isInteger(right) || (firstTry != null && firstTry !== right)) return '';
+  return `${right} right + ${halfStr(won)} won back`;
+}
 // ✓ / ✗ / not yet, by question, for one try. A finished try: every question not missed was right. A try still going
 // (Marcos 11/27, his screenshot of a Review "still going": "why cant i see the questions right or wrong"): its log's
 // answers so far (every math site logs each one since 11/20) and its misses; an older page's log has no answers — then a
@@ -10185,15 +10208,18 @@ function triesHtml(student, game = currentGame) {
       const pct = sf ? sf.pct : max ? Math.round((Number(s.score) || 0) / max * 100) : 0;
       const v = tryVersion(s);
       const marks = ids.length ? tryMarks(s, ids, game) : null;
+      const back = wonBack(eventsOf(s));
+      const won = wonText(s.score, wonTotal(back), marks ? marks.filter(m => m === 'ok' || m === 'worked').length : null);
       const open = id => !!stripOpen && stripOpen.game === game && stripOpen.name === student.name && stripOpen.i === i && stripOpen.id === id;
       // every try, finished or still going (11/27): ✓ right · ✗ missed · dashed ✓ worked out · blank = not answered yet
       const say = { ok: ['✓', 'right'], worked: ['✓', 'right (worked out from the score: this part asks in order)'], miss: ['✗', 'missed'], none: ['', 'not answered yet'] };
       const strip = marks ? `<div class="tr-strip">${ids.map((id, k) => {
         const m = marks[k];
-        return `<button type="button" class="tr-sq ${m === 'worked' ? 'ok worked' : m}${open(id) ? ' open' : ''}" data-tr-game="${escHtml(game)}" data-tr-name="${escHtml(student.name)}" data-tr-i="${i}" data-tr-id="${escHtml(id)}" title="${escHtml(id)} · ${say[m][1]}">${say[m][0]}</button>`;
-      }).join('')}</div>${!done && Number(s.score) > 0 && !marks.some(m => m === 'ok' || m === 'worked') ? '<div class="tr-note">This try came from an older page: only its misses were saved, not which ones were right.</div>' : ''}` : '';
+        const plus = m === 'miss' && back[id] ? halfStr(back[id]) : '';
+        return `<button type="button" class="tr-sq ${m === 'worked' ? 'ok worked' : m}${plus ? ' back' : ''}${open(id) ? ' open' : ''}" data-tr-game="${escHtml(game)}" data-tr-name="${escHtml(student.name)}" data-tr-i="${i}" data-tr-id="${escHtml(id)}" title="${escHtml(id)} · ${say[m][1]}${plus ? `, then won back ${plus} ${back[id] > 1 ? 'points' : 'point'} on “try one like it”` : ''}">${say[m][0]}${plus ? `<span class="tr-plus">+${plus}</span>` : ''}</button>`;
+      }).join('')}</div>${marks.some((m, k) => m === 'miss' && back[ids[k]]) ? '<div class="tr-note">✗ +½ or ✗ +1 = missed the question, then won back ½ point for each “try one like it” they got right.</div>' : ''}${!done && Number(s.score) > 0 && !marks.some(m => m === 'ok' || m === 'worked') ? '<div class="tr-note">This try came from an older page: only its misses were saved, not which ones were right.</div>' : ''}` : '';
       const isOpen = !!stripOpen && stripOpen.game === game && stripOpen.name === student.name && stripOpen.i === i;
-      return `<div class="tr-try"><div class="tr-line"><b>${escHtml(s.form || `Try ${i + 1}`)}</b> · ${formatSessionDate(sessionDate(s))} · <b>${s.score}/${max}</b> (${pct}%${sf ? ` so far, ${sf.right} of ${sf.answered}` : ''}) · ⏱ ${s.elapsed != null ? formatTime(s.elapsed) : '—'} · left the page ${Number(s.tabSwitches) || 0}×${v > 1 ? ` · version ${v}` : ''} · ${done ? '✅ finished' : '🔄 still going'}</div>${strip}${isOpen ? `<div class="tr-qbox qx" data-tr-box="1"><div class="qx-note">Loading the question…</div></div>` : ''}</div>`;
+      return `<div class="tr-try"><div class="tr-line"><b>${escHtml(s.form || `Try ${i + 1}`)}</b> · ${formatSessionDate(sessionDate(s))} · <b>${won ? halfStr(s.score) : s.score}/${max}</b> (${pct}%${sf ? ` so far${won ? `: ${won} = ${halfStr(sf.right)}` : `, ${sf.right}`} of ${sf.answered}` : won ? `: ${won}` : ''}) · ⏱ ${s.elapsed != null ? formatTime(s.elapsed) : '—'} · left the page ${Number(s.tabSwitches) || 0}×${v > 1 ? ` · version ${v}` : ''} · ${done ? '✅ finished' : '🔄 still going'}</div>${strip}${isOpen ? `<div class="tr-qbox qx" data-tr-box="1"><div class="qx-note">Loading the question…</div></div>` : ''}</div>`;
     }).join('') + '</div>';
 }
 function drawTriesRows() {
@@ -10641,6 +10667,8 @@ function openDetail(name) {
   const bestSess = student.sessions.reduce((b,s) => s.score > (b?.score||0) ? s : b, null);
 
   const sfDetail = soFarOf(student, maxScore);   // still working: right so far (11/18)
+  const newestTry = student.sessions.reduce((b, s) => (!b || (new Date(s.timestamp).getTime() || 0) >= (new Date(b.timestamp).getTime() || 0) ? s : b), null);
+  const wonDetail = sfDetail ? wonText(sfDetail.right, wonTotal(wonBack(eventsOf(newestTry)))) : '';
   document.getElementById('detailName').textContent = `👤 ${name}`;
 
   // Stats grid
@@ -10648,7 +10676,7 @@ function openDetail(name) {
   document.getElementById('detailGrid').innerHTML = `
     <div class="detail-stat"><div class="detail-stat-num" style="color:var(--accent)">${student.bestScore}</div><div class="detail-stat-label">Best Score</div></div>
     <div class="detail-stat"><div class="detail-stat-num">${maxScore}</div><div class="detail-stat-label">Max Possible</div></div>
-    <div class="detail-stat"><div class="detail-stat-num">${sfDetail ? sfDetail.pct : Math.round((student.bestScore/maxScore)*100)}%</div><div class="detail-stat-label">${sfDetail ? `Right so far (${sfDetail.right} of ${sfDetail.answered})` : 'Score %'}</div></div>
+    <div class="detail-stat"><div class="detail-stat-num">${sfDetail ? sfDetail.pct : Math.round((student.bestScore/maxScore)*100)}%</div><div class="detail-stat-label">${sfDetail ? (wonDetail ? `Points so far: ${wonDetail} = ${halfStr(sfDetail.right)} of ${sfDetail.answered}` : `Right so far (${sfDetail.right} of ${sfDetail.answered})`) : 'Score %'}</div></div>
     <div class="detail-stat detail-stat-tap" role="button" tabindex="0" title="Tap: every try"><div class="detail-stat-num">${student.sessions.length}</div><div class="detail-stat-label">Sessions</div></div>
     <div class="detail-stat"><div class="detail-stat-num" style="color:var(--teal)">${bestSess?.elapsed!=null?formatTime(bestSess.elapsed):'—'}</div><div class="detail-stat-label">Time on Task</div></div>
     <div class="detail-stat detail-stat-tap" role="button" tabindex="0" title="Tap: which tries"><div class="detail-stat-num" style="color:${totalTabSw>3?'var(--red)':'var(--green)'}">${totalTabSw}</div><div class="detail-stat-label">Tab Switches</div></div>
@@ -10700,6 +10728,7 @@ function openDetail(name) {
     const rows = student.sessions.map((s, i) => {
       const label   = s.form ? s.form : (i === 0 ? 'Original' : `Attempt ${i + 1}`);
       const sfTry   = soFarOfSession(s, maxScore);   // a try still going: right so far (11/18)
+      const wonTry  = wonText(s.score, wonTotal(wonBack(eventsOf(s))));
       const pct     = sfTry ? sfTry.pct : maxScore > 0 ? Math.round((s.score / maxScore) * 100) : 0;
       const timeStr = s.elapsed != null ? formatTime(s.elapsed) : '—';
       const dateStr = formatSessionDate(sessionDate(s));
@@ -10710,7 +10739,7 @@ function openDetail(name) {
       return `<tr style="${isRetake ? 'background:var(--inprogress-bg,#fff8e1);' : ''}">
         <td style="padding:7px 10px;font-size:.82rem;font-weight:700;color:var(--text);">${label}</td>
         <td style="padding:7px 10px;font-size:.88rem;font-weight:800;color:var(--accent);">${s.score}/${maxScore}</td>
-        <td style="padding:7px 10px;font-size:.82rem;font-weight:700;">${pct}%${sfTry ? ` so far (${sfTry.right} of ${sfTry.answered})` : ''}</td>
+        <td style="padding:7px 10px;font-size:.82rem;font-weight:700;">${pct}%${sfTry ? ` so far (${sfTry.right} of ${sfTry.answered}${wonTry ? `: ${wonTry}` : ''})` : wonTry ? ` (${wonTry})` : ''}</td>
         <td style="padding:7px 10px;font-size:.82rem;color:var(--muted);white-space:nowrap;">${dateStr}</td>
         <td style="padding:7px 10px;font-size:.82rem;color:var(--muted);">${timeStr}</td>
         <td style="padding:7px 10px;font-size:.82rem;color:${(s.tabSwitches || 0) > 3 ? 'var(--red)' : 'var(--muted)'};">${Number(s.tabSwitches) || 0}</td>
