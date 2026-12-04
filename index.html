@@ -642,6 +642,7 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
     <button class="btn btn-ghost btn-sm" onclick="toggleView('overview')" id="tabOverview">🏠 Overview</button>
     <button class="btn btn-ghost btn-sm" onclick="openAssignmentsTab()" id="tabAssignment">📋 Assignment</button>
     <button class="btn btn-ghost btn-sm" onclick="toggleView('facts')" id="tabFacts">🧮 Fact Fluency</button>
+    <button class="btn btn-ghost btn-sm" onclick="toggleView('mult')" id="tabMult">✖️ Multi-Digit</button>
     <button class="btn btn-ghost btn-sm" onclick="toggleView('gk')" id="tabGk">🌟 General Knowledge</button>
     <button class="btn btn-ghost btn-sm" onclick="toggleView('qps')" id="tabQps">📖 QPS</button>
     <button class="btn btn-ghost btn-sm" onclick="toggleView('lab')" id="tabLab">🧪 Lab</button>
@@ -943,6 +944,9 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
       <p class="fact-assign-note" id="homeSummary" role="status"></p>
       <div class="table-wrap" id="homeList" style="overflow-x:auto;"></div>
     </div>
+
+    <!-- ✖️ MULTI-DIGIT MULTIPLICATION (12/3/2026): filled in by mult.js -->
+    <div id="view-mult" style="display:none;"></div>
 
     <div id="view-facts" style="display:none;">
       <!-- 📌 ASSIGN FACT PRACTICE (Marcos 10/19/2026). The fact sites' assign.js reads the facts-assign tab at
@@ -1998,6 +2002,7 @@ async function refreshData() {
     renderCurrentView();
     if (factAssignRows !== null) loadFactAssignments();   // 📌 keep the assignment progress fresh too
     if (gkAssignRows !== null) loadGkAssignments();       // 📌 the GK quizzes too (11/16)
+    if (MULT_ON() && multAssignRows !== null) loadMultAssignments();   // 📌 and multiplication (12/3, mult.js)
   } catch(e) {
     document.getElementById('lastUpdated').textContent = '⚠️ Could not load data. Check connection.';
   } finally {
@@ -2137,6 +2142,8 @@ function toggleView(view) {
   document.getElementById('tabAssignment').className = 'btn btn-sm ' + (view==='assignment' ? 'btn-primary' : 'btn-ghost');
   document.getElementById('view-facts').style.display = view === 'facts' ? 'block' : 'none';
   document.getElementById('tabFacts').className = 'btn btn-sm ' + (view==='facts' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('view-mult').style.display = view === 'mult' ? 'block' : 'none';
+  document.getElementById('tabMult').className = 'btn btn-sm ' + (view==='mult' ? 'btn-primary' : 'btn-ghost');
   document.getElementById('view-gk').style.display = view === 'gk' ? 'block' : 'none';
   document.getElementById('tabGk').className = 'btn btn-sm ' + (view==='gk' ? 'btn-primary' : 'btn-ghost');
   document.getElementById('view-qps').style.display = view === 'qps' ? 'block' : 'none';
@@ -2150,10 +2157,13 @@ function toggleView(view) {
   renderCurrentView();
 }
 
+// ✖️ 12/3: mult.js is its own file; if it does not load, every other page works as before
+const MULT_ON = () => typeof OWE_MULT_BLOCK !== 'undefined';
 function renderCurrentView() {
   if (currentView === 'overview')   renderOverview();
   if (currentView === 'assignment') renderAssignment();
   if (currentView === 'facts')      renderFacts();
+  if (currentView === 'mult' && MULT_ON()) renderMult();   // ✖️ mult.js
   if (currentView === 'gk')         renderGk();
   if (currentView === 'qps')        renderQps();
   if (currentView === 'lab')        renderLab();
@@ -4827,6 +4837,7 @@ const OWE_UNIT = {
 // { key (what the checklist saves), label, games, done(name), unit (a unit's Test), step / leveled (in order) }
 function oweParts(b, ctx) {
   if (b.facts) return [{ key: FACT_ASSIGN_GAME, label: '📌 Assigned fact practice', games: [], facts: true, done: name => !factAssignItemsOf(name).some(a => !a.done) }];
+  if (b.mult) return [{ key: MULT_ASSIGN_GAME, label: '📌 Assigned multi-digit multiplication', games: [], mult: true, done: name => !multItemsOf(name).some(a => !a.done) }];
   if (b.gk) return [{ key: GK_ASSIGN_GAME, label: '📌 Assigned GK quizzes', games: [], gk: true, done: name => !gkAssignItemsOf(name).some(a => !a.done) }];
   const short = g => formShortLabel(b.label, g);
   const unit = UNIT_GATES.find(u => b.members.includes(u.practiceA));
@@ -4853,7 +4864,7 @@ function oweParts(b, ctx) {
 // A part counts once a classmate has FINISHED it (one nobody has finished is still being taught: Rounding Mechanics'
 // Practice A/B, a Test not given on the site, Science 1.2 mid-lesson — the real sheet 11/13) and Mr. O has not left it off.
 // 📌 fact assignments are his exception ("they are easy to forget about"): each is given to one student, so it counts.
-const oweGiven  = (p, ctx) => !!p.facts || !!p.gk || p.games.some(g => ctx.given.has(g));
+const oweGiven  = (p, ctx) => !!p.facts || !!p.gk || !!p.mult || p.games.some(g => ctx.given.has(g));
 const oweCounts = (p, ctx) => oweGiven(p, ctx) && !ctx.skip.has(p.key);
 
 // 🧮 MATH FACTS (Marcos 11/13: "i want the math fact reviews to be an exception, i want those on the owed work list. they
@@ -4943,6 +4954,7 @@ function oweOf(b, name, ctx) {
   const parts = ctx.partsOf(b);
   if (parts[0].facts) return oweFacts(parts[0], name, ctx);
   if (parts[0].gk) return oweGk(parts[0], name, ctx);
+  if (parts[0].mult) return oweMult(parts[0], name, ctx);   // ✖️ mult.js
   if (parts[0].unit) return oweUnit(parts, ctx, name);
   if (!b.fam) return oweSingle(parts[0], name, ctx);
   if (parts[0].step) return oweInOrder(parts, name, ctx, parts[0].leveled ? ' at Level 1' : '');
@@ -5025,9 +5037,10 @@ function renderOwed() {
   if (!el) return;
   const sel = document.getElementById('oweDays');
   if (sel) sel.value = String(oweDays);
-  const blocks = [OWE_FACT_BLOCK, OWE_GK_BLOCK, ...oweBlocks()];
+  const blocks = [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), OWE_GK_BLOCK, ...oweBlocks()];
   if (factAssignRows === null && !factAssignLoading && !factAssignError) loadFactAssignments();   // 📌 rows: read once, then each refresh
   if (gkAssignRows === null && !gkAssignLoading && !gkAssignError) loadGkAssignments();
+  if (MULT_ON() && multAssignRows === null && !multAssignLoading && !multAssignError) loadMultAssignments();
   const tallies = new Map(), partsByBlock = new Map();
   const ctx = {
     tallyOf: unit => { if (!tallies.has(unit)) tallies.set(unit, unitTallies(unit)); return tallies.get(unit); },
@@ -5040,7 +5053,7 @@ function renderOwed() {
   const chip = ({ b, o }) => `<button type="button" class="owe-chip owe-${o.state}" ${b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="Open ${escHtml(b.label)}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
   el.innerHTML =
     `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${blocks.map(b => escHtml(b.label)).join(' · ')}` +
-    `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}</div>` +
+    `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}</div>` +
     `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span></div>` +
     owePickHtml(blocks, ctx) +
     rows.map(r => `<div class="owe-row"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
@@ -11630,5 +11643,6 @@ function formatTime(s) {
   return m>0?`${m}m ${sec}s`:`${sec}s`;
 }
 </script>
+<script src="mult.js?v=dcb42c33"></script>
 </body>
 </html>
