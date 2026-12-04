@@ -25,6 +25,11 @@ const TODO_SITE_RULES = [
   [/^ilfiab/, 'sbac-inferences-lit'], [/^pvfiab/, 'sbac-place-value'], [/^rad-practice-/, 'rad-practice'],   // found by the 12/4 dry run
   [/^vocab-/, 'vocab-practice'], [/^atq-/, 'after-the-qps'],
 ];
+// A test (12/4, Marcos: "the one thing I want grayed out are tests and SBAC practices. Everything else can be done from
+// home"): a game whose key is a test's (mod5t-test, nbta-test, ifa-test, ds-test-vocab, mod1a-test …). An item whose words
+// are all about a test is sent with test: true; the kids' site grays it out away from school (SBAC by its site).
+const todoIsTest = g => /-test(-|$)/.test(g);
+const todoAllTests = parts => parts.length > 0 && parts.every(p => p.games.length > 0 && p.games.every(todoIsTest));
 function todoSiteOf(b) {
   if (b.facts) return 'math-fact-review';
   if (b.mult) return 'multi-digit-multiplication';
@@ -84,7 +89,7 @@ const TODO_UNIT = {
 };
 function todoUnitWords(unit, name, ctx, o, test) {
   const [stage, v] = unitStage(unit, ctx.tallyOf(unit), name), n = todoUnitNames(unit);
-  if (TODO_UNIT[stage]) { const [line, note] = TODO_UNIT[stage](v, n, unit, test); return { lines: [line], note: note || '' }; }
+  if (TODO_UNIT[stage]) { const [line, note] = TODO_UNIT[stage](v, n, unit, test); return { lines: [line], note: note || '', test: stage === 'readyTest' }; }
   return { lines: [o.state === 'working' ? 'Finish the part you started.' : `Start with ${n.first}.`], note: '' };
 }
 // Parts done in order (gated steps, levels): the one to do now. A unit's steps (its Test not given yet) by the unit's own
@@ -100,7 +105,7 @@ function todoInOrder(parts, name, ctx, o, unit) {
   }
   const line = o.state === 'retry' ? `Do ${mid} again.` : o.state === 'working' ? `Finish ${end}`
     : o.state === 'next' ? `Do ${mid} next.` : `Start with ${end}`;
-  return { lines: [todoUp(line)], note: '' };
+  return { lines: [todoUp(line)], note: '', test: todoAllTests([part]) };
 }
 // Who Owes What's "a Form (A, B or C)" (any one form of a part counts)
 const todoPart = label => (/^a Form \(A, B or C\)$/.test(label) ? 'Do one Form: A, B or C.' : `Do ${todoEnd(label)}`);
@@ -123,16 +128,16 @@ function todoWords(b, o, name, ctx) {
     if (!forms.some(p => oweCounts(p, ctx))) return todoInOrder(steps, name, ctx, o, unit);   // the Test not given (or left off): its steps
     const owed = forms.filter(p => oweCounts(p, ctx) && !p.done(name));
     const test = unit.eachTest ? todoPlain(owed[0].label) : 'the Test';
-    if (unit.eachTest && owed.length < forms.filter(p => oweCounts(p, ctx)).length) return { lines: [`Take ${test}.`], note: '' };   // Test A done: Test B
+    if (unit.eachTest && owed.length < forms.filter(p => oweCounts(p, ctx)).length) return { lines: [`Take ${test}.`], note: '', test: true };   // Test A done: Test B
     return todoUnitWords(unit, name, ctx, o, test);
   }
   if (!b.fam) {
     const line = o.state === 'retry' ? 'Try again for a better score.' : o.state === 'working' ? 'Finish where you left off.' : 'Start at the beginning.';
-    return { lines: [line], note: '' };
+    return { lines: [line], note: '', test: todoIsTest(b.game) };
   }
   if (parts[0].step) return todoInOrder(parts, name, ctx, o);
   const left = parts.filter(p => oweCounts(p, ctx) && !p.done(name));
-  return { lines: todoMore(left.map(p => todoPart(p.label)), 3), note: '' };
+  return { lines: todoMore(left.map(p => todoPart(p.label)), 3), note: '', test: todoAllTests(left) };
 }
 
 // Who Owes What's blocks and its ctx, the same way renderOwed builds them, over the last TODO_DAYS days
@@ -162,8 +167,8 @@ function todoLists() {
       if (!o) return;
       const w = todoWords(b, o, name, ctx), site = todoSiteOf(b), same = items.find(it => it.site === site);
       const lines = w.lines.filter(Boolean);
-      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.gk); if (!same.note) same.note = w.note; return; }
-      items.push({ site, mine: !!(b.facts || b.mult || b.gk), lines, state: w.state || o.state, note: w.note || '' });
+      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.gk); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
+      items.push({ site, mine: !!(b.facts || b.mult || b.gk), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
     });
     out.set(name, items);
   });
