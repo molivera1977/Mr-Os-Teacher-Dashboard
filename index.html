@@ -1121,6 +1121,7 @@ const GAME_ORDER = [
   'talent-test-vocab', 'talent-test-comp', 'talent-test-cloze',
   'talent-review-vocab', 'talent-review-comp', 'talent-review-cloze',
   'energymotion-lesson',
+  'lfa-test', 'lfb-test', 'lfr-review', 'lfw-warmup',
   'ifa-test', 'ifb-test', 'ifr-review', 'ifw-warmup',
   'nbta-test', 'nbtb-test', 'nbtp-practice', 'nbtw-warmup',
   'mod5t-test', 'mod5u-test', 'mod5b-review', 'mod5-practice', 'mod5w-warmup',
@@ -1359,6 +1360,10 @@ const GAME_LABELS = {
   'ifr-review': '📘 SBAC Inferences (Info) — Review',
   'ifa-test':   '📝 SBAC Inferences (Info) — Test A',
   'ifb-test':   '📝 SBAC Inferences (Info) — Test B',
+  'lfw-warmup': '🔥 SBAC Listening — Warm Up',   // 12/6: SBAC FIAB Listen/Interpret — 4 parts, like Inferences (Info)
+  'lfr-review': '📘 SBAC Listening — Review',
+  'lfa-test':   '📝 SBAC Listening — Test A',
+  'lfb-test':   '📝 SBAC Listening — Test B',
   'mod5w-warmup': '🔥 MM5 — Warm-Up',          // 11/19: multiply by 1-digit numbers, two-step problems — Module 4's 4 parts
   'mod5-practice': '🌱 MM5 — Practice',
   'mod5b-review': '📘 MM5 — Review',
@@ -1492,6 +1497,11 @@ const MAX_SCORES = {
   'ifr-review': 14,
   'ifa-test': 14,
   'ifb-test': 14,
+  // Listening FIAB: 14 questions each — 2 two-part worth 2 (Part A + Part B) + 12 worth 1 (a pick-2/3 or a table is one point)
+  'lfw-warmup': 16,
+  'lfr-review': 16,
+  'lfa-test': 16,
+  'lfb-test': 16,
   'mod5t-test': 15,
   'mod5u-test': 15,
   'mod5b-review': 15,
@@ -5139,6 +5149,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'rliabw-review': 'rliab-review',   // Read Literary Warm Up joins the A/B/C group
   'nbtw-warmup': 'nbt', 'nbtp-practice': 'nbt', 'nbta-test': 'nbt', 'nbtb-test': 'nbt',
   'ifw-warmup': 'ifi', 'ifr-review': 'ifi', 'ifa-test': 'ifi', 'ifb-test': 'ifi',   // Inferences (Info) FIAB, 4 parts (11/30)
+  'lfw-warmup': 'lfi', 'lfr-review': 'lfi', 'lfa-test': 'lfi', 'lfb-test': 'lfi',   // Listening FIAB, 4 parts (12/6)
   'mod5w-warmup': 'mod5', 'mod5-practice': 'mod5', 'mod5b-review': 'mod5', 'mod5t-test': 'mod5', 'mod5u-test': 'mod5',
   'mod4w-warmup': 'mod4', 'mod4-practice': 'mod4', 'mod4b-review': 'mod4', 'mod4t-test': 'mod4', 'mod4u-test': 'mod4',
   'mod3z-prewarmup': 'mod3', 'mod3w-warmup': 'mod3', 'mod3-practice': 'mod3', 'mod3a-review': 'mod3', 'mod3b-review': 'mod3', 'mod3t-test': 'mod3', 'mod3u-test': 'mod3',
@@ -5148,6 +5159,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
 const FORM_FAMILY_LABELS = {
   'nbt':           '🧮 SBAC Base Ten',
   'ifi':           '🔍 SBAC Inferences (Info)',
+  'lfi':           '🎧 SBAC Listening',
   'mod5':          '🧮 Math Module 5 Review and Test',
   'mod4':          '🧮 Math Module 4 Review and Test',
   'mod3':          '🧮 Math Module 3 Review and Test',
@@ -5164,7 +5176,7 @@ const FORM_FAMILY_LABELS = {
   'awoc':          'A World of Change Review and Test',
 };
 // Groups whose members are parts of one assignment (Vocabulary / Comprehension / Cloze), not forms
-const FAMILY_NOUN = { 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'ifi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
+const FAMILY_NOUN = { 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
 function familyNoun(fam, plural) {
   const n = FAMILY_NOUN[fam] || ['form', 'forms'];
   return plural ? n[1] : n[0];
@@ -5187,6 +5199,7 @@ function formLetterOf(game) {
   if (/-practice$/.test(game)) return '1';
   if (game === 'rliabw-review') return '0';   // Read Literary: Warm Up, then Form A → C
   if (game === 'ifr-review') return '1';      // Inferences (Info): Warm Up, the Review, then Test A, Test B
+  if (game === 'lfr-review') return '1';      // Listening: the same order
   const m = /^.+?([abc])-(review|test)$/.exec(game) || /Form ([ABC])/.exec(GAME_LABELS[game] || '');
   return m ? m[1].toUpperCase() : 'Z';
 }
@@ -5912,6 +5925,98 @@ const IFI_STANDARDS = {
   "Author's point of view":     'RI.4.1',
   'Main idea':                  'RI.4.2',
   'Main problem':               'RI.4.2',
+};
+
+// ── SBAC FIAB · Listen/Interpret, Grade 4 (sbac-listening-fiab-review, registered 12/6; the site is LOCKED to students for now).
+// Four parts: Warm Up (lfw-warmup, W01–W14) · Review (lfr-review, R01–R14) · Test A (lfa-test, A01–A14) · Test B
+// (lfb-test, B01–B14); 5 talks each. Q1 and Q8 are two-part: their parts are separate entries (W01.A, W01.B), as on
+// Inferences (Info); a pick-2/3 or a table is one entry (one point). Each label starts with its skill, then the talk. The
+// Warm Up and the Review have 2 takes with their own talks and the same skills by number: these labels are take 1 (a miss
+// uses the row's own words). Built from the site's data/ (lf_*.js) 12/6 — rebuild here after its drafts change.
+const LFI_QUESTIONS = {
+  "W01.A":"(Speaker's big reason) [Our Beach Cleanup Crew] Which statement best describes why people clean up beaches?",
+  "W01.B":"(Reason sentence) [Our Beach Cleanup Crew] Which sentence from the presentation best supports your answer in part A?",
+  "W02":"(What a detail shows) [Our Beach Cleanup Crew] What does the detail \"tiny bits called microplastics\" show about plastic?",
+  "W03":"(Speaker's purpose) [Our Beach Cleanup Crew] What is the most likely purpose of the presentation?",
+  "W04":"(Who works on what) [Two Jobs That Keep Planes Safe] This table shows two types of workers and their area of focus. Complete the table by clicking on the boxes next to the areas of focus that match the worker.",
+  "W05":"(Conclusion from evidence) [Two Jobs That Keep Planes Safe] Which conclusion is best supported by evidence from the presentation?",
+  "W06":"(Supported conclusion) [Honey From the Rooftop] Which conclusion is supported by the presentation?",
+  "W07":"(Details the speaker named) [Honey From the Rooftop] Choose two details from the presentation that are examples of the things Kearney uses with her bees.",
+  "W08.A":"(Speaker's purpose) [Honey From the Rooftop] What is the most likely purpose of the presentation?",
+  "W08.B":"(Purpose sentence) [Honey From the Rooftop] Which sentence from the presentation best supports your answer to part A?",
+  "W09":"(Detail that proves an idea) [The Bird That Leads to Honey] Which detail from the presentation supports the idea that the honeyguide gets something from helping people?",
+  "W10":"(Why people want to learn more) [The Bird That Leads to Honey] Based on the presentation, which statement best describes why scientists are interested in learning more about honeyguides?",
+  "W11":"(Two details that prove an idea) [The Bird That Leads to Honey] Pick two details from the presentation that best support the idea that honeyguides help people find honey.",
+  "W12":"(Speaker's purpose) [Paprika the Goldfish] What is the most likely purpose of the presentation?",
+  "W13":"(Three details that prove an idea) [Paprika the Goldfish] Choose the three details from the presentation that best support the idea that goldfish can be peaceful pets to keep.",
+  "W14":"(Supported statements) [Paprika the Goldfish] Complete the chart to show which statements are supported by the presentation. Click in the boxes next to the statements that match whether they are supported or not supported.",
+  "R01.A":"(Speaker's big reason) [Writing Down the Weather] Which statement best describes why people keep weather records?",
+  "R01.B":"(Reason sentence) [Writing Down the Weather] Which sentence from the presentation best supports your answer in part A?",
+  "R02":"(What a detail shows) [Writing Down the Weather] What does the detail \"almost every day for 40 years\" show about weather records?",
+  "R03":"(Speaker's purpose) [Writing Down the Weather] What is the most likely purpose of the presentation?",
+  "R04":"(Who works on what) [The People Behind the Map] This table shows two types of mapmakers and their area of focus. Complete the table by clicking on the boxes next to the areas of focus that match the mapmaker.",
+  "R05":"(Conclusion from evidence) [The People Behind the Map] Which conclusion is best supported by evidence from the presentation?",
+  "R06":"(Supported conclusion) [Swans, Slush and a Castle of Ice] Which conclusion is supported by the presentation?",
+  "R07":"(Details the speaker named) [Swans, Slush and a Castle of Ice] Choose two details from the presentation that are examples of the things Nordahl helps make out of ice.",
+  "R08.A":"(Speaker's purpose) [Swans, Slush and a Castle of Ice] What is the most likely purpose of the presentation?",
+  "R08.B":"(Purpose sentence) [Swans, Slush and a Castle of Ice] Which sentence from the presentation best supports your answer to part A?",
+  "R09":"(Detail that proves an idea) [The Sea Floor's Cleanup Crew] Which detail from the presentation supports the idea that sea cucumbers are busier than they look?",
+  "R10":"(Why people want to learn more) [The Sea Floor's Cleanup Crew] Based on the presentation, which statement best describes why scientists are interested in learning more about sea cucumbers?",
+  "R11":"(Two details that prove an idea) [The Sea Floor's Cleanup Crew] Pick two details from the presentation that best support the idea that sea cucumbers help other things that live in the sea.",
+  "R12":"(Speaker's purpose) [Tango and Mochi, the Humming Alpacas] What is the most likely purpose of the presentation?",
+  "R13":"(Three details that prove an idea) [Tango and Mochi, the Humming Alpacas] Choose the three details from the presentation that best support the idea that alpacas are easy animals to live with.",
+  "R14":"(Supported statements) [Tango and Mochi, the Humming Alpacas] Complete the chart to show which statements are supported by the presentation. Click in the boxes next to the statements that match whether they are supported or not supported.",
+  "A01.A":"(Speaker's big reason) [Seeds for Tomorrow] Which statement best describes why people save seeds in seed banks?",
+  "A01.B":"(Reason sentence) [Seeds for Tomorrow] Which sentence from the presentation best supports your answer in part A?",
+  "A02":"(What a detail shows) [Seeds for Tomorrow] What does the detail \"deep inside a frozen mountain\" show about the seed vault?",
+  "A03":"(Speaker's purpose) [Seeds for Tomorrow] What is the most likely purpose of the presentation?",
+  "A04":"(Who works on what) [Weather Today, Climate Over Time] This table shows two types of weather scientists and their area of focus. Complete the table by clicking on the boxes next to the areas of focus that match the weather scientist.",
+  "A05":"(Conclusion from evidence) [Weather Today, Climate Over Time] Which conclusion is best supported by evidence from the presentation?",
+  "A06":"(Supported conclusion) [From Living Rooms to a Clock Tower] Which conclusion is supported by the presentation?",
+  "A07":"(Details the speaker named) [From Living Rooms to a Clock Tower] Choose two details from the presentation that are examples of the instruments Kessler has helped tune.",
+  "A08.A":"(Speaker's purpose) [From Living Rooms to a Clock Tower] What is the most likely purpose of the presentation?",
+  "A08.B":"(Purpose sentence) [From Living Rooms to a Clock Tower] Which sentence from the presentation best supports your answer to part A?",
+  "A09":"(Detail that proves an idea) [The Bay's Tiny Water Filters] Which detail from the presentation supports the idea that oysters have become rare in some places?",
+  "A10":"(Why people want to learn more) [The Bay's Tiny Water Filters] Based on the presentation, which statement best describes why scientists are interested in learning more about oysters?",
+  "A11":"(Two details that prove an idea) [The Bay's Tiny Water Filters] Pick two details from the presentation that best support the idea that oysters help keep the things around them safe.",
+  "A12":"(Speaker's purpose) [Life with Truffle the Mini Pig] What is the most likely purpose of the presentation?",
+  "A13":"(Three details that prove an idea) [Life with Truffle the Mini Pig] Choose the three details from the presentation that best support the idea that mini pigs can be very active animals.",
+  "A14":"(Supported statements) [Life with Truffle the Mini Pig] Complete the chart to show which statements are supported by the presentation. Click in the boxes next to the statements that match whether they are supported or not supported.",
+  "B01.A":"(Speaker's big reason) [A Closer Look at Our Streams] Which statement best describes why people test the water in streams?",
+  "B01.B":"(Reason sentence) [A Closer Look at Our Streams] Which sentence from the presentation best supports your answer in part A?",
+  "B02":"(What a detail shows) [A Closer Look at Our Streams] What does the detail \"Warm water holds less oxygen\" show about streams?",
+  "B03":"(Speaker's purpose) [A Closer Look at Our Streams] What is the most likely purpose of the presentation?",
+  "B04":"(Who works on what) [Two Ways to Study Plants] This table shows two types of plant scientists and their area of focus. Complete the table by clicking on the boxes next to the areas of focus that match the plant scientist.",
+  "B05":"(Conclusion from evidence) [Two Ways to Study Plants] Which conclusion is best supported by evidence from the presentation?",
+  "B06":"(Supported conclusion) [Letters on Glass and Gold] Which conclusion is supported by the presentation?",
+  "B07":"(Details the speaker named) [Letters on Glass and Gold] Choose two details from the presentation that are examples of the things Mancini paints letters on.",
+  "B08.A":"(Speaker's purpose) [Letters on Glass and Gold] What is the most likely purpose of the presentation?",
+  "B08.B":"(Purpose sentence) [Letters on Glass and Gold] Which sentence from the presentation best supports your answer to part A?",
+  "B09":"(Detail that proves an idea) [Hungry Goats on Fire Patrol] Which detail from the presentation supports the idea that goats can get rid of plants quickly?",
+  "B10":"(Why people want to learn more) [Hungry Goats on Fire Patrol] Based on the presentation, which statement best describes why scientists are interested in learning more about goats?",
+  "B11":"(Two details that prove an idea) [Hungry Goats on Fire Patrol] Pick two details from the presentation that best support the idea that goat grazing can help slow a wildfire.",
+  "B12":"(Speaker's purpose) [Kiwi the Whistling Cockatiel] What is the most likely purpose of the presentation?",
+  "B13":"(Three details that prove an idea) [Kiwi the Whistling Cockatiel] Choose the three details from the presentation that best support the idea that cockatiels can be pleasant birds to have at home.",
+  "B14":"(Supported statements) [Kiwi the Whistling Cockatiel] Complete the chart to show which statements are supported by the presentation. Click in the boxes next to the statements that match whether they are supported or not supported.",
+};
+// Skill → grade-4 standard: Claim 3 Target 4, SL.4.2 (paraphrase what was heard) / SL.4.3 (a speaker's reasons and
+// evidence). Each skill takes the official standard of the real FIAB item it practices (IAIP: Q4, Q6, Q8, Q10 are SL.4.2,
+// the rest SL.4.3); Speaker's purpose is Q3, Q8 Part A and Q12 — SL.4.3 by two of three. Move a skill here.
+const LFI_STANDARDS = {
+  "Speaker's big reason":              'SL.4.3',
+  'Reason sentence':                   'SL.4.3',
+  'What a detail shows':               'SL.4.3',
+  "Speaker's purpose":                 'SL.4.3',
+  'Conclusion from evidence':          'SL.4.3',
+  'Details the speaker named':         'SL.4.3',
+  'Detail that proves an idea':        'SL.4.3',
+  'Two details that prove an idea':    'SL.4.3',
+  'Three details that prove an idea':  'SL.4.3',
+  'Supported statements':              'SL.4.3',
+  'Who works on what':                 'SL.4.2',
+  'Supported conclusion':              'SL.4.2',
+  'Purpose sentence':                  'SL.4.2',
+  'Why people want to learn more':     'SL.4.2',
 };
 
 // ── NBT BANK START (tools/dash_bank.js) ──
@@ -8240,6 +8345,11 @@ const SKILL_REPORTS = {
   'ifr-review': { bank: IFI_QUESTIONS, form: 'R', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
   'ifa-test':   { bank: IFI_QUESTIONS, form: 'A', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
   'ifb-test':   { bank: IFI_QUESTIONS, form: 'B', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
+  // Listening FIAB (12/6): the same letters as Inferences (Info)
+  'lfw-warmup': { bank: LFI_QUESTIONS, form: 'W', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
+  'lfr-review': { bank: LFI_QUESTIONS, form: 'R', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
+  'lfa-test':   { bank: LFI_QUESTIONS, form: 'A', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
+  'lfb-test':   { bank: LFI_QUESTIONS, form: 'B', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
   // Module 5 (11/19): the same letters as Module 4
   'mod5t-test':      { bank: MOD5_SKILL_BANK,   form: 'T', standards: MOD5_STANDARDS,   site: 'math-module-5' },
   'mod5u-test':      { bank: MOD5_SKILL_BANK,   form: 'U', standards: MOD5_STANDARDS,   site: 'math-module-5' },
@@ -8857,6 +8967,8 @@ const REVIEW_FILES = {
   // Inferences (Info) FIAB (11/30): one file per part (data/if2_w.js … if2_b.js), window.IF2_<part> (+ IF2_<part>_V, the takes);
   // the files mark bold/italic words with * — taken out here so a saved pick (plain words) matches its choice
   'sbac-inferences-info-fiab-review': { file: form => `data/if2_${form.toLowerCase()}.js`, adapt: (box, form) => ifiForm(box, form) },
+  // Listening FIAB (12/6): the same way (data/lf_w.js … lf_b.js, window.LF_<part> + LF_<part>_V); its talks are its passages
+  'sbac-listening-fiab-review': { file: form => `data/lf_${form.toLowerCase()}.js`, adapt: (box, form) => lfiForm(box, form) },
   // A World of Change Review + Test: all three parts in data/banks.js (answer = index into choices)
   'a-world-of-change-review':    { file: 'data/banks.js', adapt: box => awocBankItems(box) },
   'a-world-of-change-unit-test': { file: 'data/banks.js', adapt: box => awocBankItems(box) },
@@ -9285,6 +9397,8 @@ const SBAC4_LIVE = [
   { group: ['rliabw-review', 'rliaba-review', 'rliabb-review', 'rliabc-review'], title: 'SBAC Read Literary', questions: RLIT_QUESTIONS },
   // Inferences (Info) FIAB (11/30): the same rows (a row at every question, { e:'on' }, each scored part an answer)
   { group: ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'], title: 'SBAC Inferences (Info)', questions: IFI_QUESTIONS },
+  // Listening FIAB (12/6): the same rows
+  { group: ['lfw-warmup', 'lfr-review', 'lfa-test', 'lfb-test'], title: 'SBAC Listening', questions: LFI_QUESTIONS },
 ];
 SBAC4_LIVE.forEach(cfg => {
   cfg.labels = Object.fromEntries(cfg.group.map(g => [g, cfg.title]));
@@ -9554,6 +9668,15 @@ function ifiForm(box, form) {
   if (!one) return null;
   const data = ifiPlain(one);
   if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // as on the math sites: each take = its list of questions
+  return data;
+}
+// Listening FIAB (12/6): a set holds talks, not passages — a talk's title and words are the box's passage
+const lfiTalks = set => ({ ...set, passages: (set.talks || []).map(t => ({ title: t.title, paragraphs: t.text || [] })) });
+function lfiForm(box, form) {
+  const takes = box['LF_' + form + '_V'], set = box['LF_' + form] || (takes && takes[0]);
+  if (!set) return null;
+  const data = ifiPlain(lfiTalks(set));
+  if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // each take = its list of questions
   return data;
 }
 function reviewFormUrl(site, form) {
@@ -11150,6 +11273,10 @@ function getQuestionText(id) {
     'ifr-review': IFI_QUESTIONS,
     'ifa-test': IFI_QUESTIONS,
     'ifb-test': IFI_QUESTIONS,
+    'lfw-warmup': LFI_QUESTIONS,
+    'lfr-review': LFI_QUESTIONS,
+    'lfa-test': LFI_QUESTIONS,
+    'lfb-test': LFI_QUESTIONS,
     'mod5t-test': MOD5_QUESTIONS,
     'mod5u-test': MOD5_QUESTIONS,
     'mod5b-review': MOD5_QUESTIONS,
@@ -11232,6 +11359,9 @@ const UNIT_GATES = [
   // SBAC FIAB Inferences (Info) (11/30): the same walk as Base Ten — 70% on the Warm Up opens the Review, 70% on the Review
   // opens Test A, Test B once Test A is finished. Its Review plays the Practice's part; names = the site's own part names.
   { warmUp: 'ifw-warmup', practiceA: 'ifr-review', tests: ['ifa-test', 'ifb-test'], cutoff: 70, eachTest: true,
+    names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
+  // SBAC FIAB Listening (12/6): the same walk and part names as Inferences (Info)
+  { warmUp: 'lfw-warmup', practiceA: 'lfr-review', tests: ['lfa-test', 'lfb-test'], cutoff: 70, eachTest: true,
     names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
   { warmUp: 'mod5w-warmup', practiceA: 'mod5-practice', review: 'mod5b-review', tests: ['mod5t-test', 'mod5u-test'], cutoff: 70 },   // Module 4's 4 parts: no Practice B (11/19)
   { warmUp: 'mod4w-warmup', practiceA: 'mod4-practice', review: 'mod4b-review', tests: ['mod4t-test', 'mod4u-test'], cutoff: 70 },   // 4 parts: no Practice B (11/13)
