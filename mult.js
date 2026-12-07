@@ -160,6 +160,16 @@ function clearMultList(name) {
   const items = multItemsOf(name), open = items.filter(a => !a.done).length;
   takeMultAway(items, `Clear ${name}'s whole list (${items.length} assignments)?` + (open ? `\n\n${open} unfinished — they are taken away.` : ''), `✓ Cleared ${name}'s list.`);
 }
+// ✕ 12/7 (Marcos, his screenshot of Assigned now: "there should be a button that clears all of the done assignments" ·
+// then "Clear Stopped too"): every finished assignment — ✅ Done and ⏹ Stopped at limit — off every list at once, the same as
+// its own ✕ Clear. ✏️ Working and ⏳ Not started stay.
+const multDoneItems = () => multAssignLists().flatMap(s => s.items).filter(a => a.done);
+function clearMultDone() {
+  const items = multDoneItems(), kids = new Set(items.map(a => a.name)).size, s = n => (n === 1 ? '' : 's');
+  const stopped = items.filter(a => a.stopped).length, done = items.length - stopped;
+  takeMultAway(items, `Clear all ${items.length} finished assignment${s(items.length)} (${done} ✅ Done, ${stopped} ⏹ Stopped at limit · ${kids} student${s(kids)}) off the lists?\n\n✏️ Working and ⏳ Not started ones stay.`,
+    `✓ Cleared ${items.length} finished assignment${s(items.length)}.`);
+}
 
 /* ── drawing ── */
 function pickMult(name, on) { if (on) multPicked.add(name); else multPicked.delete(name); }
@@ -190,7 +200,8 @@ function renderMultTable() {
       <td><button type="button" class="btn btn-ghost btn-sm" data-row="${escHtml(a.rowName)}" onclick="removeMultAssignment(this.dataset.row)">${a.done ? '✕ Clear' : '✕ Remove'}</button></td></tr>`).join('');
   }).join('');
   const n = f => all.filter(f).length;
-  el.innerHTML = note + `<table class="grid-table fact-assign-list"><thead><tr><th>Student</th><th>#</th><th>Assignment</th><th>Assigned</th><th>Progress</th><th>Status</th><th>Wrong boxes (typed)</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  const doneN = multDoneItems().length;   // ✕ 12/7: one button for every finished one (✅ Done, ⏹ Stopped)
+  el.innerHTML = note + (doneN ? `<div style="margin:0 0 8px;"><button type="button" class="btn btn-ghost btn-sm" id="multClearDone" onclick="clearMultDone()">✕ Clear all ✅ Done + ⏹ Stopped (${doneN})</button></div>` : '') + `<table class="grid-table fact-assign-list"><thead><tr><th>Student</th><th>#</th><th>Assignment</th><th>Assigned</th><th>Progress</th><th>Status</th><th>Wrong boxes (typed)</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="fact-assign-note" style="margin-top:8px;">▶ = the one they are on now · ${n(a => !a.done && a.answered)} working · ${n(a => !a.done && !a.answered)} not started · ${n(a => a.stopped)} stopped at the limit · ${n(a => a.done && !a.stopped)} done</p>`;
 }
 
