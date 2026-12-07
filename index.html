@@ -3241,7 +3241,8 @@ function renderGkAssignTable() {
       </tr>`;
     }).join('');
   }).join('');
-  el.innerHTML = note + `<table class="grid-table"><thead><tr><th>Student</th><th>#</th><th>Quiz</th><th>Assigned</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  const doneN = gkDoneItems().length;   // ✕ 12/7: one button for every ✅ Done quiz (a quiz has no try limit, so no ⏹ Stopped)
+  el.innerHTML = note + (doneN ? `<div style="margin:0 0 8px;"><button type="button" class="btn btn-ghost btn-sm" id="gkClearDone" onclick="clearGkDone()">✕ Clear all ✅ Done (${doneN})</button></div>` : '') + `<table class="grid-table"><thead><tr><th>Student</th><th>#</th><th>Quiz</th><th>Assigned</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="fact-assign-note" style="margin-top:8px;">▶ = the one they are on now. ✏️ Started shows after their first 5 answers.</p>`;
 }
 
@@ -3281,6 +3282,23 @@ async function removeGkAssignment(rowName) {
   const row = { name: a.rowName, sessionId: `GX-${at}-0`, form: 'None', score: at, done: true };
   const rows = await sendUntilSaved([row], postGkAssignRows, loadGkAssignments, gkLanded, status);
   status.textContent = gkLanded(rows, [row]).length ? `✓ Taken away from ${a.name}.` : '⚠️ That did not save. Press ↻ Refresh, then try again.';
+}
+
+// ✕ 12/7 (Marcos, after the Multi-Digit and Fact Fluency ones: "and general knowledge too"): every ✅ Done quiz off every
+// list at once — a 'None' row each, the same as ✕ Remove (the hub drops a 'None' row). A quiz has no try limit, so there
+// is no ⏹ Stopped here. ⏳ Not started and ✏️ Started stay.
+const gkDoneItems = () => gkAssignLists().flatMap(s => s.items).filter(a => a.done);
+async function clearGkDone() {
+  const items = gkDoneItems(), kids = new Set(items.map(a => a.name)).size;
+  const quizzes = n => `${n} ✅ Done quiz${n === 1 ? '' : 'zes'}`;
+  if (!items.length || !confirm(`Clear all ${quizzes(items.length)} (${kids} student${kids === 1 ? '' : 's'}) off the lists?\n\n⏳ Not started and ✏️ Started ones stay.`)) return;
+  const status = document.getElementById('gkAssignStatus');
+  status.textContent = '⏳ Sending…';
+  const at   = Date.now();
+  const sent = items.map((a, k) => ({ name: a.rowName, sessionId: `GX-${at}-d${k + 1}`, form: 'None', score: at, done: true }));
+  const rows = await sendUntilSaved(sent, postGkAssignRows, loadGkAssignments, gkLanded, status);
+  status.textContent = gkLanded(rows, sent).length === sent.length
+    ? `✓ Cleared ${quizzes(items.length)}.` : '⚠️ Not all of it saved. Press ↻ Refresh, then try again.';
 }
 
 // ═══════════════════════════════════════════════════
@@ -3995,7 +4013,8 @@ function renderFactAssignTable() {
   const done    = all.filter(a => a.done).length - stopped;
   const working = all.filter(a => !a.done && a.answered).length;
   const waiting = all.filter(a => !a.done && !a.answered).length;
-  el.innerHTML = note + `<table class="grid-table fact-assign-list"><thead><tr><th>Student</th><th>#</th><th>Assignment</th><th>Assigned</th><th>Progress</th><th>Status</th><th>Missed (typed)</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  const doneN   = factAssignDoneItems().length;   // ✕ 12/7: one button for every finished one (✅ Done, ⏹ Stopped)
+  el.innerHTML = note + (doneN ? `<div style="margin:0 0 8px;"><button type="button" class="btn btn-ghost btn-sm" id="factAssignClearDone" onclick="clearFactAssignDone()">✕ Clear all ✅ Done + ⏹ Stopped (${doneN})</button></div>` : '') + `<table class="grid-table fact-assign-list"><thead><tr><th>Student</th><th>#</th><th>Assignment</th><th>Assigned</th><th>Progress</th><th>Status</th><th>Missed (typed)</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="fact-assign-note" style="margin-top:8px;">▶ = the one they are on now · ${working} working · ${waiting} not started · ${stopped} stopped at the try limit · ${done} done</p>`;
 }
 
@@ -4086,6 +4105,22 @@ async function clearFactAssignList(name) {
   const rows = await sendUntilSaved(sent, postFactAssignRows, loadFactAssignments, factAssignLanded, status);
   status.textContent = factAssignLanded(rows, sent).length === sent.length
     ? `✓ Cleared ${name}'s list.` : '⚠️ Not all of it saved. Press ↻ Refresh, then try again.';
+}
+
+// ✕ 12/7 (Marcos, right after the Multi-Digit one: "how about fact fluency too"): every finished assignment — ✅ Done and
+// ⏹ Stopped at limit — off every list at once, the same as its own ✕ Clear. ✏️ Working and ⏳ Not started stay.
+const factAssignDoneItems = () => factAssignLists().flatMap(s => s.items).filter(a => a.done);
+async function clearFactAssignDone() {
+  const items = factAssignDoneItems(), kids = new Set(items.map(a => a.name)).size, s = n => (n === 1 ? '' : 's');
+  const stopped = items.filter(a => a.stopped).length, done = items.length - stopped;
+  if (!items.length || !confirm(`Clear all ${items.length} finished assignment${s(items.length)} (${done} ✅ Done, ${stopped} ⏹ Stopped at limit · ${kids} student${s(kids)}) off the lists?\n\n✏️ Working and ⏳ Not started ones stay.`)) return;
+  const status = document.getElementById('factAssignStatus');
+  status.textContent = '⏳ Sending…';
+  const at   = Date.now();
+  const sent = items.map((a, k) => factAssignNoneRow(a, at, `d${k + 1}`));
+  const rows = await sendUntilSaved(sent, postFactAssignRows, loadFactAssignments, factAssignLanded, status);
+  status.textContent = factAssignLanded(rows, sent).length === sent.length
+    ? `✓ Cleared ${items.length} finished assignment${s(items.length)}.` : '⚠️ Not all of it saved. Press ↻ Refresh, then try again.';
 }
 
 // ── 🏡 HOME PRACTICE (Marcos 11/11/2026: "if they practice from home, I want to know what they practiced, how
