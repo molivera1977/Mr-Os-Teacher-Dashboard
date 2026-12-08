@@ -144,18 +144,12 @@ function todoWords(b, o, name, ctx) {
 function todoBlocks() {
   const keep = oweDays;
   oweDays = TODO_DAYS;
-  try { return [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), OWE_GK_BLOCK, ...oweBlocks()]; }
+  // 12/8: every card — outside the days only a part Mr. O added in ☑️ What counts is owed (oweCounts)
+  try { return [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks()]; }
   finally { oweDays = keep; }
 }
 function todoCtx(blocks) {
-  const tallies = new Map(), partsByBlock = new Map();
-  const ctx = {
-    tallyOf: unit => { if (!tallies.has(unit)) tallies.set(unit, unitTallies(unit)); return tallies.get(unit); },
-    given: new Set(blocks.flatMap(b => b.members).filter(g => (dashData[g] || []).some(s => STUDENT_ROSTER.includes(s.name) && (s.sessions || []).some(x => x.status === 'complete')))),
-    skip: oweSkips(),
-    partsOf: b => { if (!partsByBlock.has(b)) partsByBlock.set(b, oweParts(b, ctx)); return partsByBlock.get(b); },
-  };
-  return ctx;
+  return oweCtx(blocks);   // Who Owes What's own: the same given, left off and added (12/8) parts
 }
 // Every student's list: [{ site, mine, lines, state, note }], one item per site (two blocks on one site share an item)
 function todoLists() {

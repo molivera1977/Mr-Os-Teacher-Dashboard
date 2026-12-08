@@ -508,7 +508,7 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .owe-pick-item{display:flex;align-items:baseline;gap:6px;font-size:.78rem;font-weight:700;color:var(--text);padding:2px 0;cursor:pointer;}
 .owe-pick-item input{accent-color:var(--accent);}
 .owe-pick-n{font-weight:600;color:var(--muted);font-size:.72rem;}
-.owe-pick-off{opacity:.5;cursor:default;}
+.owe-pick-more{grid-column:1/-1;font-size:.78rem;font-weight:800;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;margin-top:2px;}
 /* ── 📌 Assign Fact Practice (Fact Fluency view) ── */
 .fact-assign{background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:24px;}
 .fact-assign-sub{font-size:.72rem;color:var(--muted);font-weight:700;font-family:'Nunito',sans-serif;}
@@ -679,7 +679,7 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
         <span class="owe-sub">assignments the class worked on in the last
           <select id="oweDays" onchange="setOweDays(this.value)" aria-label="How far back to count assignments">
             <option value="7">1 week</option><option value="14">2 weeks</option><option value="28">4 weeks</option><option value="0">everything</option>
-          </select> · a part counts once a classmate has finished it · click an assignment to open it · click a name for all their scores</span>
+          </select> · a part counts once a classmate has finished it (or you add it in ☑️ What counts) · click an assignment to open it · click a name for all their scores</span>
       </div>
       <div class="owe-list" id="oweList"></div>
 
@@ -4873,8 +4873,10 @@ function setOweDays(v) {
   renderOwed();
 }
 
-// The Overview's cards as blocks (a set of 2+ forms = one), in the cards' order, inside the menu's time
-function oweBlocks() {
+// The Overview's cards as blocks (a set of 2+ forms = one), in the cards' order. inWindow = a student saved to it inside the
+// menu's time. 12/8 (Marcos: "I want to be able to pick from any and all assignments not just ones that some kids have
+// started"): every card is a block, so ☑️ What counts can add a part from any of them; outside the time only an added part counts.
+function oweAllBlocks() {
   const games = overviewGames();
   const fams = groupFamilies(games);
   const blocks = new Map();
@@ -4884,7 +4886,7 @@ function oweBlocks() {
     if (!blocks.has(key)) blocks.set(key, { fam, game: fam ? null : g, members: fam ? fams[fam] : [g], label: fam ? familyLabel(fam, fams[fam]) : (GAME_LABELS[g] || g) });
   });
   const since = Date.now() - oweDays * 864e5;
-  return [...blocks.values()].filter(b => !oweDays || Math.max(0, ...b.members.map(lastStudentSave)) >= since);
+  return [...blocks.values()].map(b => ({ ...b, inWindow: !oweDays || Math.max(0, ...b.members.map(lastStudentSave)) >= since }));
 }
 
 const oweRow = (g, name) => (dashData[g] || []).find(s => s.name === name);
@@ -4937,8 +4939,10 @@ function oweParts(b, ctx) {
 // A part counts once a classmate has FINISHED it (one nobody has finished is still being taught: Rounding Mechanics'
 // Practice A/B, a Test not given on the site, Science 1.2 mid-lesson — the real sheet 11/13) and Mr. O has not left it off.
 // 📌 fact assignments are his exception ("they are easy to forget about"): each is given to one student, so it counts.
+// 12/8: or Mr. O added it in ☑️ What counts — then it counts whatever the menu's time, finished by a classmate or not.
 const oweGiven  = (p, ctx) => !!p.facts || !!p.gk || !!p.mult || !!p.div || p.games.some(g => ctx.given.has(g));
-const oweCounts = (p, ctx) => oweGiven(p, ctx) && !ctx.skip.has(p.key);
+const oweOn     = (p, ctx) => p.win !== false && oweGiven(p, ctx);   // counts by itself (inside the time, a classmate finished it)
+const oweCounts = (p, ctx) => (!!ctx.add && ctx.add.has(p.key)) || (oweOn(p, ctx) && !ctx.skip.has(p.key));
 
 // 🧮 MATH FACTS (Marcos 11/13: "i want the math fact reviews to be an exception, i want those on the owed work list. they
 // are easy to forget about"): every 📌 assignment a student has not finished, read the Assign box's own way
@@ -5048,17 +5052,21 @@ function oweOf(b, name, ctx) {
 const OWE_SKIP_GAME = 'owe-skip';
 const OWE_SKIP_MAX  = 1e15;   // the score is the time (ms): the sheet caps a score at maxScore
 HIDDEN_GAMES.add(OWE_SKIP_GAME);
-const oweSkipLocal = new Map();   // part → { skip, at } changed on this page (kept until the page reloads; the newest wins)
+const oweSkipLocal = new Map();   // part → { form, at } changed on this page (kept until the page reloads; the newest wins)
 let owePickOpen = false, oweSaveMsg = '';
-function oweSkips() {
+// part → its newest choice { form, at }: 'skip' = left off · 'add' = added (12/8) · 'count' = its own way
+function owePicks() {
   const newest = new Map();
   (dashData[OWE_SKIP_GAME] || []).forEach(st => (st.sessions || []).forEach(s => {
     const at = Number(s.score) || 0, cur = newest.get(st.name);
-    if (!cur || at > cur.at) newest.set(st.name, { skip: s.form === 'skip', at });
+    if (!cur || at > cur.at) newest.set(st.name, { form: s.form, at });
   }));
   oweSkipLocal.forEach((v, k) => { const cur = newest.get(k); if (!cur || v.at >= cur.at) newest.set(k, v); });
-  return new Set([...newest].filter(([, v]) => v.skip).map(([k]) => k));
+  return newest;
 }
+const owePicked = form => new Set([...owePicks()].filter(([, v]) => v.form === form).map(([k]) => k));
+const oweSkips  = () => owePicked('skip');
+const oweAdds   = () => owePicked('add');
 async function postOweSkipRows(rows) {
   await Promise.all(rows.map(r => fetch(SHEET_URL, {
     method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
@@ -5074,12 +5082,12 @@ async function loadOweSkipRows() {
 }
 // saved once the sheet's newest row for that part is this change, or a later one
 const oweSkipLanded = (rows, sent) => sent.filter(s => (rows || []).some(r => r.name === s.name && Number(r.score) >= s.score));
-async function setOwePart(key, skip) {
+async function setOwePart(key, form) {
   const at = Date.now();
-  oweSkipLocal.set(key, { skip, at });
+  oweSkipLocal.set(key, { form, at });
   oweSaveMsg = '⏳ Saving…';
   renderOwed();
-  const row = { name: key, sessionId: `OS-${at}`, form: skip ? 'skip' : 'count', score: at };
+  const row = { name: key, sessionId: `OS-${at}`, form, score: at };
   const status = { set textContent(t) { oweSaveMsg = t; const s = document.getElementById('oweSaveStatus'); if (s) s.textContent = t; } };
   const read = await sendUntilSaved([row], postOweSkipRows, loadOweSkipRows, oweSkipLanded, status);
   const saved = read !== null && oweSkipLanded(read, [row]).length > 0;
@@ -5089,21 +5097,45 @@ async function setOwePart(key, skip) {
 }
 document.addEventListener('change', e => {
   const box = e.target.closest('#owePick input[data-key]');
-  if (box) setOwePart(box.dataset.key, !box.checked);
+  // the row that makes the part what the box now says: on by itself → 'count' / 'skip'; not on by itself → 'add' / 'count' (its own way: off)
+  if (box) setOwePart(box.dataset.key, box.dataset.on ? (box.checked ? 'count' : 'skip') : (box.checked ? 'add' : 'count'));
 });
 document.addEventListener('toggle', e => { if (e.target.id === 'owePick') owePickOpen = e.target.open; }, true);
 
-function owePickHtml(blocks, ctx) {
-  const n = STUDENT_ROSTER.length;
-  const off = blocks.flatMap(ctx.partsOf).filter(p => ctx.skip.has(p.key)).length;
-  return `<details class="owe-pick" id="owePick"${owePickOpen ? ' open' : ''}><summary>☑️ What counts — uncheck a part to leave it off this list only (saved to your sheet)` +
-    `${off ? ` · ${off} left off` : ''} <span id="oweSaveStatus">${escHtml(oweSaveMsg)}</span></summary><div class="owe-pick-body">` +
-    blocks.map(b => `<div class="owe-pick-block"><div class="owe-pick-title">${escHtml(b.label)}</div>` + ctx.partsOf(b).map(p => {
-      const given = oweGiven(p, ctx);
-      const left = STUDENT_ROSTER.filter(name => !p.done(name)).length;
-      return `<label class="owe-pick-item${given ? '' : ' owe-pick-off'}"><input type="checkbox" data-key="${escHtml(p.key)}"${given && !ctx.skip.has(p.key) ? ' checked' : ''}${given ? '' : ' disabled'}> ` +
-        `${escHtml(p.label)} <span class="owe-pick-n">${given ? `${left} of ${n} haven't done it` : 'nobody has finished it yet'}</span></label>`;
-    }).join('') + '</div>').join('') + '</div></details>';
+// every block: the ones on the list first, then (12/8) every other card — not worked on inside the menu's time, or not
+// started — so any part can be added. A box is checked when the part counts.
+function owePickHtml(blocks, listed, ctx) {
+  const n = STUDENT_ROSTER.length, parts = blocks.flatMap(ctx.partsOf);
+  const off = parts.filter(p => oweOn(p, ctx) && !oweCounts(p, ctx)).length;
+  const added = parts.filter(p => !oweOn(p, ctx) && oweCounts(p, ctx)).length;
+  const item = p => {
+    const on = oweOn(p, ctx), counts = oweCounts(p, ctx), given = oweGiven(p, ctx);
+    const left = given ? STUDENT_ROSTER.filter(name => !p.done(name)).length : n;
+    return `<label class="owe-pick-item"><input type="checkbox" data-key="${escHtml(p.key)}"${on ? ' data-on="1"' : ''}${counts ? ' checked' : ''}> ` +
+      `${escHtml(p.label)} <span class="owe-pick-n">${given ? `${left} of ${n} haven't done it` : 'nobody has finished it yet'}${counts && !on ? ' · ➕ added' : ''}</span></label>`;
+  };
+  const block = b => `<div class="owe-pick-block"><div class="owe-pick-title">${escHtml(b.label)}</div>${ctx.partsOf(b).map(item).join('')}</div>`;
+  const rest = blocks.filter(b => !listed.includes(b));
+  const when = { 7: 'the last week', 14: 'the last 2 weeks', 28: 'the last 4 weeks' }[oweDays] || 'this time';
+  return `<details class="owe-pick" id="owePick"${owePickOpen ? ' open' : ''}><summary>☑️ What counts — check any part to add it, uncheck one to leave it off (saved to your sheet)` +
+    `${off ? ` · ${off} left off` : ''}${added ? ` · ${added} added` : ''} <span id="oweSaveStatus">${escHtml(oweSaveMsg)}</span></summary><div class="owe-pick-body">` +
+    listed.map(block).join('') +
+    (rest.length ? `<div class="owe-pick-more">➕ Not on the list now — nobody worked on these in ${when}, or nobody has started them. Check a part to add it.</div>` + rest.map(block).join('') : '') +
+    '</div></details>';
+}
+
+// Who Owes What's ctx over these blocks; the kids' 📋 To-Do lists build theirs with it too (todo.js). A part knows whether its
+// block is inside the menu's time (win); ☑️ What counts' choices: skip = left off, add = added (12/8).
+function oweCtx(blocks) {
+  const tallies = new Map(), partsByBlock = new Map();
+  const ctx = {
+    tallyOf: unit => { if (!tallies.has(unit)) tallies.set(unit, unitTallies(unit)); return tallies.get(unit); },
+    given: new Set(blocks.flatMap(b => b.members).filter(g => (dashData[g] || []).some(s => STUDENT_ROSTER.includes(s.name) && (s.sessions || []).some(x => x.status === 'complete')))),
+    skip: oweSkips(),
+    add: oweAdds(),
+    partsOf: b => { if (!partsByBlock.has(b)) partsByBlock.set(b, oweParts(b, ctx).map(p => ({ ...p, win: b.inWindow !== false }))); return partsByBlock.get(b); },
+  };
+  return ctx;
 }
 
 function renderOwed() {
@@ -5111,26 +5143,21 @@ function renderOwed() {
   if (!el) return;
   const sel = document.getElementById('oweDays');
   if (sel) sel.value = String(oweDays);
-  const blocks = [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweBlocks()];
+  const blocks = [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks()];
   if (factAssignRows === null && !factAssignLoading && !factAssignError) loadFactAssignments();   // 📌 rows: read once, then each refresh
   if (gkAssignRows === null && !gkAssignLoading && !gkAssignError) loadGkAssignments();
   if (MULT_ON() && multAssignRows === null && !multAssignLoading && !multAssignError) loadMultAssignments();
   if (DIV_ON() && divAssignRows === null && !divAssignLoading && !divAssignError) loadDivAssignments();
-  const tallies = new Map(), partsByBlock = new Map();
-  const ctx = {
-    tallyOf: unit => { if (!tallies.has(unit)) tallies.set(unit, unitTallies(unit)); return tallies.get(unit); },
-    given: new Set(blocks.flatMap(b => b.members).filter(g => (dashData[g] || []).some(s => STUDENT_ROSTER.includes(s.name) && (s.sessions || []).some(x => x.status === 'complete')))),
-    skip: oweSkips(),
-    partsOf: b => { if (!partsByBlock.has(b)) partsByBlock.set(b, oweParts(b, ctx)); return partsByBlock.get(b); },
-  };
-  const rows = STUDENT_ROSTER.map(name => ({ name, owed: blocks.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o) }));
+  const ctx = oweCtx(blocks);
+  const listed = blocks.filter(b => b.inWindow !== false || ctx.partsOf(b).some(p => oweCounts(p, ctx)));   // inside the time, or a part added
+  const rows = STUDENT_ROSTER.map(name => ({ name, owed: listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o) }));
   const owing = rows.filter(r => r.owed.length).length;
   const chip = ({ b, o }) => `<button type="button" class="owe-chip owe-${o.state}" ${b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="Open ${escHtml(b.label)}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
   el.innerHTML =
-    `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${blocks.map(b => escHtml(b.label)).join(' · ')}` +
+    `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${listed.map(b => escHtml(b.label)).join(' · ')}` +
     `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}${DIV_ON() && divAssignError ? ' · ⚠️ the 📌 multi-digit division could not be read' : ''}</div>` +
     `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span></div>` +
-    owePickHtml(blocks, ctx) +
+    owePickHtml(blocks, listed, ctx) +
     rows.map(r => `<div class="owe-row"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
       `<span class="owe-count">${r.owed.length ? `${r.owed.length} owed` : ''}</span>` +
       `<div class="owe-chips">${r.owed.length ? r.owed.map(chip).join('') : '<span class="owe-done">✅ caught up</span>'}</div></div>`).join('');
@@ -12192,6 +12219,6 @@ function formatTime(s) {
 <script src="mult.js?v=0919030d"></script>
 <script src="div.js?v=a7518f41"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo2"></script>
+<script src="todo.js?v=todo3"></script>
 </body>
 </html>
