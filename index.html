@@ -4831,6 +4831,11 @@ function renderOverview() {
   });
   grid.classList.add('wrap-heads');
   dotEl.appendChild(grid);
+  // 🔎 a leveled site that stands alone (Find The Proof, 12/7): its dots are levels, so their key goes under the grid's box
+  // (outside it, like a set page's key: it tucks up under the box); one key, redrawn with the grid
+  const dotBox = dotEl.closest('.dot-grid-wrap') || dotEl;
+  dotBox.parentNode.querySelectorAll(':scope > .infp-legend').forEach(el => el.remove());
+  if (games.some(g => !families[familyOf(g)] && INFP_GAMES.includes(g))) dotBox.insertAdjacentHTML('afterend', INFP_LEGEND);
   const setsEl = document.getElementById('setChecklists');
   setsEl.innerHTML = '';
   if (placedFam.size) {
@@ -5492,7 +5497,7 @@ function renderAssignment() {
 
       tr.innerHTML = `
         <td style="font-weight:800;">${name}${flagBadge}${hintBadge}${writtenBadge}</td>
-        <td>${infp ? infpPill(infp, student) : step ? stepPill(step, student) : `<span class="status-pill ${student.status}">${statusIcon(student.status)} ${statusLabel(student.status)}</span>`}${onNow ? `<div class="on-question">${onNow}</div>` : ''}</td>
+        <td>${infp ? infpPill(infp, student, currentGame) : step ? stepPill(step, student) : `<span class="status-pill ${student.status}">${statusIcon(student.status)} ${statusLabel(student.status)}</span>`}${onNow ? `<div class="on-question">${onNow}</div>` : ''}</td>
         <td>${infp ? `<div class="score-num infp-score">${infpScoreText(infp)}</div>` : step ? `<div class="score-num step-score">${stepScoreText(step, currentGame)}</div>` : `
           <div class="score-bar-wrap">
             <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%"></div></div>
@@ -9853,6 +9858,9 @@ GAME_ORDER.unshift(...INFP_GAMES);
    student: the highest level passed, and what is going on now — working on a level, or a level finished below 6 of 8
    (a retry is next). Only Inference Practice's cards and dots use this; every other site is as before. */
 const INFP_PASS_PCT = 70;   // the site's PASS_PCT: 6 of 8
+// the top level, per site: Inference Practice 6 (the default); Find The Proof 7, its test level (12/7)
+const INFP_TOP_LEVEL = {};
+function infpTopOf(game) { return INFP_TOP_LEVEL[game] || 6; }
 // a row with no level in its Form (none from the site does) counts as Level 1, where everyone starts: a finished try never shows as Not Started
 function infpLevel(form) { const m = /^Level (\d+)/.exec(String(form || '')); return m ? Number(m[1]) : 1; }
 function infpPassed(s) { return s.status === 'complete' && s.total > 0 && s.score >= Math.ceil(INFP_PASS_PCT / 100 * s.total); }
@@ -9874,18 +9882,18 @@ function infpBestByLevel(w) {
   return Object.keys(best).map(Number).sort((a, b) => a - b).map(L => `L${L} ${best[L].score} of ${best[L].total}`);
 }
 /* The dot's hover words: what is going on now, then the best finished try at each level */
-function infpTip(w, student) {
+function infpTip(w, student, game) {
   const bests = infpBestByLevel(w).join(', ');
   const on = w.state === 'working' ? onQuestion(student) : '';
   const now = w.state === 'working' ? `Working on Level ${w.level}${on ? ' · ' + on : ''}`
     : w.state === 'retry' ? `Level ${w.level}: ${w.last.score} of ${w.last.total}, not passed yet · a retry is next`
-    : w.top >= 6 ? 'Passed all 6 levels' : `Passed Level ${w.top}`;
+    : w.top >= infpTopOf(game) ? `Passed all ${infpTopOf(game)} levels` : `Passed Level ${w.top}`;
   return now + (w.state !== 'passed' && w.top ? ` · passed Level ${w.top}` : '') + (bests ? ` · best: ${bests}` : '');
 }
 function infpDotCell(game, student) {
   const w = infpWhere(student);
   const cls = { passed: 'complete', working: 'inprogress', retry: 'retry', notstarted: 'notstarted' }[w.state];
-  const tip = w.state === 'notstarted' ? 'Not Started' : infpTip(w, student);
+  const tip = w.state === 'notstarted' ? 'Not Started' : infpTip(w, student, game);
   return `<td><span class="status-dot infp-dot ${cls}" title="${escHtml(tip)}" data-game="${escHtml(game)}">${w.level ? 'L' + w.level : ''}</span></td>`;
 }
 /* One activity, the whole class: passed Level 1, and per level reached — passed / working / need a retry */
@@ -9928,13 +9936,13 @@ function buildInfpCard(game) {
 }
 /* The results page and the student window (11/11, "Yes, do it"): the same rule as the dots — the level and what is
    going on now, the try that matters, and the best per level; no "Complete", no letter grade, no average */
-function infpPill(w, student) {
+function infpPill(w, student, game) {
   if (w.state === 'notstarted') return '<span class="status-pill notstarted">⬜ Not Started</span>';
   const text = w.state === 'working' ? `🔄 Working · Level ${w.level}`
     : w.state === 'retry' ? `↻ Level ${w.level}: retry next`
-    : w.top >= 6 ? '✅ Passed all 6 levels' : `✅ Passed Level ${w.top}`;
+    : w.top >= infpTopOf(game) ? `✅ Passed all ${infpTopOf(game)} levels` : `✅ Passed Level ${w.top}`;
   const cls = { passed: 'complete', working: 'inprogress', retry: 'retry' }[w.state];
-  return `<span class="status-pill ${cls}" title="${escHtml(infpTip(w, student))}">${text}</span>`;
+  return `<span class="status-pill ${cls}" title="${escHtml(infpTip(w, student, game))}">${text}</span>`;
 }
 /* The try the status is about: passed → the best try at the top level; working → so far; a retry next → that try */
 function infpScoreText(w) {
@@ -9957,6 +9965,44 @@ const INFP_LEGEND = `<div class="infp-legend"><span><span class="status-dot comp
   <span><span class="status-dot inprogress">L2</span>working on Level 2</span>
   <span><span class="status-dot retry">L1</span>finished Level 1 below 6 of 8 · a retry is next</span>
   <span>Hover a dot for the question they are on and their best score at each level.</span></div>`;
+
+// ═══════════════════════════════════════════════════
+// ── FIND THE PROOF (mroteacher.com/find-the-proof) ── Marcos 12/7/2026: "Set up repo + dashboard"
+// "Find The Proof: Looking for Supporting Details and Evidence" (his words): ONE activity, game find-the-proof, Level 1 → 7
+// (Level 7 = the test level, at the real test's reading level); a passage asks 8 answers and 6 of 8 (70%) opens the next
+// level; the Form column carries the level ("Level 3 · 3.0"), a retry gets version 2 (a new passage).
+// Leveled like Inference Practice (the 11/11 standard): the same dots, card, results page, student window and 📍 Right Now
+// (INFP_GAMES), with 7 levels (INFP_TOP_LEVEL). Each question number asks the same kind of question on every level (the
+// words below); the row's own miss text names the real question and passage at the student's level.
+const FTP_GAME = 'find-the-proof';
+const FTP_DASH_ITEMS = [
+  { id: 'Q1',   skill: 'Evidence for a claim', q: 'Q1 · Prove the idea: Which sentence from the passage best supports the idea that …?' },
+  { id: 'Q2',   skill: 'Supporting detail',    q: 'Q2 · Prove the inference: The reader can infer that … Which detail from the passage best supports this inference?' },
+  { id: 'Q3',   skill: 'Evidence for a claim', q: 'Q3 · Prove the conclusion: … Which sentence from the passage best supports this conclusion?' },
+  { id: 'Q4.A', skill: 'Make an inference',    q: 'Q4 Part A: Which of these inferences about … is supported by the passage?' },
+  { id: 'Q4.B', skill: 'Supporting detail',    q: 'Q4 Part B: Which detail from the passage best supports your answer in part A?' },
+  { id: 'Q5.A', skill: 'Main idea',            q: "Q5 Part A: Which sentence best describes the author's main message in the passage?" },
+  { id: 'Q5.B', skill: 'Supporting detail',    q: 'Q5 Part B (pick two): Which two sentences from the passage best support your answer in part A?' },
+  { id: 'Q6',   skill: 'Evidence for a claim', q: 'Q6 · Pick three: Select three sentences from the passage that best support the conclusion that …' }
+];
+const FTP_STANDARDS = { 'Evidence for a claim': 'RI.4.1', 'Supporting detail': 'RI.4.1', 'Make an inference': 'RI.4.1', 'Main idea': 'RI.4.2' };
+// The fastest real finish (no lesson cards): the passage lock (20 s at least) + 6 s pause, then 7 × (12 s read lock + 6 s) = 152 s
+const FTP_MIN_SECS = 152;
+(function addFindTheProof() {
+  const bank = {}, texts = {};
+  FTP_DASH_ITEMS.forEach(q => { bank[q.id] = `(${q.skill}) ${q.q}`; texts[q.id] = q.q; });
+  GAME_LABELS[FTP_GAME]         = '🔎 Find The Proof: Looking for Supporting Details and Evidence';
+  MAX_SCORES[FTP_GAME]          = FTP_DASH_ITEMS.length;
+  MIN_COMPLETION_SECS[FTP_GAME] = FTP_MIN_SECS;
+  SKILL_REPORTS[FTP_GAME]       = { bank, form: 'Q', standards: FTP_STANDARDS };   // every id starts with Q
+  INFP_QUESTION_BANKS[FTP_GAME] = texts;
+  INFP_TOP_LEVEL[FTP_GAME]      = 7;
+  INFP_GAMES.push(FTP_GAME);
+  LIVE_LESSONS[FTP_GAME] = { group: [FTP_GAME], title: 'Find The Proof', labels: { [FTP_GAME]: 'Find The Proof' } };
+  // right after Inference Practice's activities
+  const after = Math.max(-1, ...INFP_ACTIVITIES.map(a => GAME_ORDER.indexOf(`inference-practice-${a.kind}`)));
+  if (!GAME_ORDER.includes(FTP_GAME)) GAME_ORDER.splice(after + 1, 0, FTP_GAME);
+})();
 
 // ═══════════════════════════════════════════════════
 // ── PARTS OF SPEECH HQ (mroteacher.com/parts-of-speech-hq) ──
@@ -11376,7 +11422,7 @@ function openProfile(name, scope) {
         const w = infpWhere(student);
         tr.innerHTML = `
           <td>${label}</td>
-          <td>${infpPill(w, student)}</td>
+          <td>${infpPill(w, student, game)}</td>
           <td class="infp-score">${infpScoreText(w)}</td>
           <td colspan="2" class="infp-bests">${infpBestByLevel(w).join(' · ') || '—'}</td>
           <td style="color:var(--muted);">${w.last && w.last.elapsed != null ? formatTime(w.last.elapsed) : '—'}</td>
