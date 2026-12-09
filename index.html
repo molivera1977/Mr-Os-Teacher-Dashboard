@@ -521,6 +521,15 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .todo-order-reset{margin-top:10px;}
 #todoOrderStatus{font-weight:700;color:var(--muted);margin-left:6px;}
 .owe-back{font:inherit;font-size:.72rem;font-weight:800;border:none;background:none;color:var(--accent);cursor:pointer;text-decoration:underline;padding:0 0 0 4px;}
+.owe-who{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;}
+.owe-kid-btn{font:inherit;font-size:.7rem;font-weight:800;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:8px;padding:1px 7px;cursor:pointer;white-space:nowrap;}
+.owe-kid-btn:hover{border-color:var(--accent);color:var(--accent);}
+.owe-kid-btn.own{border-color:var(--accent);color:var(--accent);}
+.owe-kid-btn[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:#fff;}
+.owe-kid-order{margin:-2px 0 4px 24px;padding:8px 12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--surface);}
+.owe-kid-order-head{font-size:.8rem;font-weight:800;color:var(--text);}
+.owe-kid-order-foot{display:flex;flex-wrap:wrap;gap:8px;}
+#todoKidStatus{font-weight:700;color:var(--muted);margin-left:6px;}
 @media (max-width:700px){.owe-row{grid-template-columns:1fr;}}
 .owe-pick{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:0 0 10px;}
 .owe-pick summary{cursor:pointer;font-size:.82rem;font-weight:800;color:var(--text);}
@@ -5350,12 +5359,13 @@ function renderOwed() {
   if (DIV_ON() && divAssignRows === null && !divAssignLoading && !divAssignError) loadDivAssignments();
   const ctx = oweCtx(blocks);
   const listed = oweListed(blocks, ctx);
-  // each student's chips in the order of their To-Do list (12/9: "the same order"): Mr. O's saved order (todo.js todoSorted)
-  const inOrder = owed => (typeof todoSorted === 'function' ? todoSorted(owed, x => todoSiteOf(x.b)) : owed);
+  // each student's chips in the order of their To-Do list (12/9: "the same order"): their own order if Mr. O set one, then his
+  // class order (todo.js todoSortedFor)
+  const inOrder = (owed, name) => (typeof todoSortedFor === 'function' ? todoSortedFor(name, owed, x => todoSiteOf(x.b)) : owed);
   const clears = oweClears();
   oweXRefs = [];
   const rows = STUDENT_ROSTER.map(name => {
-    const all = inOrder(listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o));
+    const all = inOrder(listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o), name);
     return { name, owed: all.filter(x => !oweCleared(x.b, name, x.o, clears)), off: all.filter(x => oweCleared(x.b, name, x.o, clears)) };
   });
   const owing = rows.filter(r => r.owed.length).length;
@@ -5372,9 +5382,11 @@ function renderOwed() {
     `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}${DIV_ON() && divAssignError ? ' · ⚠️ the 📌 multi-digit division could not be read' : ''}</div>` +
     `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span></div>` +
     owePickHtml(blocks, listed, ctx) + (typeof todoOrderPanelHtml === 'function' ? todoOrderPanelHtml() : '') +
-    rows.map(r => `<div class="owe-row"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
+    rows.map(r => `<div class="owe-row"><div class="owe-who"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
+      `${typeof todoKidBtnHtml === 'function' ? todoKidBtnHtml(r.name, r.owed.length) : ''}</div>` +   // ⬆️⬇️ this student's own order
       `<span class="owe-count">${r.owed.length ? `${r.owed.length} owed` : ''}</span>` +
-      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => xChip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}${r.off.map(x => offChip(x, r.name)).join('')}</div></div>`).join('');
+      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => xChip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}${r.off.map(x => offChip(x, r.name)).join('')}</div></div>` +
+      (typeof todoKidPanelHtml === 'function' ? todoKidPanelHtml(r.name) : '')).join('');
 }
 
 document.addEventListener('click', e => {
@@ -12609,6 +12621,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo9"></script>
+<script src="todo.js?v=todo10"></script>
 </body>
 </html>
