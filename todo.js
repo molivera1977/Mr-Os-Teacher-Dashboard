@@ -14,6 +14,36 @@ const TODO_GAME = 'todo-list', TODO_DAYS = 14, TODO_MAX = 1e15, TODO_TICK_MS = 1
 HIDDEN_GAMES.add(TODO_GAME);   // not an assignment: off the Overview, the tabs, Who Owes What
 HOME_SKIP.add(TODO_GAME);      // and off 🏡 Home Practice (its rows carry student names)
 
+// 🏟️ IXL ARENA (12/9, Marcos: "Can we include needing a trip to the Arena from IXL on the To-Do List" → "At school only"):
+// the IXL Progress Tracker's Finish List, sent by Claude after each IXL update (node ixl.js arena-send) as one row per student
+// on the hidden ixl-arena tab: Form = "math=<state>|ela=<state>|as-of=<date>", Score = when. A state: start (no level yet) ·
+// range (IXL is still narrowing the level) · update (a level IXL says is not up to date) · done. Not done → an IXL Arena item.
+// The kids' site grays it away from school. Only these states go online — never a level.
+const TODO_ARENA_GAME = 'ixl-arena';
+HIDDEN_GAMES.add(TODO_ARENA_GAME);
+HOME_SKIP.add(TODO_ARENA_GAME);
+const TODO_ARENA_STATES = ['start', 'range', 'update', 'done'];
+function todoArenaOf(name) {
+  let newest = null;
+  (dashData[TODO_ARENA_GAME] || []).filter(st => st.name === name).forEach(st => (st.sessions || []).forEach(s => {
+    const at = Number(s.score) || 0;
+    if (!newest || at > newest.at) newest = { at, form: String(s.form || '') };
+  }));
+  if (!newest) return null;
+  const get = k => { const m = new RegExp(`(?:^|\\|)${k}=([a-z-0-9]+)`).exec(newest.form); return m ? m[1] : ''; };
+  const math = get('math'), ela = get('ela');
+  return TODO_ARENA_STATES.includes(math) && TODO_ARENA_STATES.includes(ela) ? { math, ela, asOf: get('as-of') } : null;
+}
+function todoArenaItem(name) {
+  const a = todoArenaOf(name);
+  if (!a) return null;
+  const owed = [['math', 'Go to the Arena for Math.'], ['ela', 'Go to the Arena for Language Arts.']].filter(([k]) => a[k] !== 'done');
+  if (!owed.length) return null;
+  const st = owed.map(([k]) => a[k]);
+  return { site: 'ixl-arena', mine: true, lines: owed.map(([, line]) => line), note: 'Sign in to IXL. Click Assessment. Then click Step into the arena.',
+    state: st.includes('range') ? 'working' : st.includes('start') ? 'none' : 'next' };
+}
+
 // The site a block's work is on (the To-Do List site's own keys, js/sites.js). First match wins.
 const TODO_SITE_RULES = [
   [/^mod5/, 'math-module-5'], [/^mod4/, 'math-module-4'], [/^mod3/, 'math-module-3'], [/^mod2/, 'math-module-2'], [/^mod1/, 'math-module-1'],
@@ -169,6 +199,8 @@ function todoLists() {
       if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.gk); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
       items.push({ site, mine: !!(b.facts || b.mult || b.gk), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
     });
+    const arena = todoArenaItem(name);   // 🏟️ last: Mr. O moves it where he wants it on the Teacher screen
+    if (arena) items.push(arena);
     out.set(name, items);
   });
   return out;
