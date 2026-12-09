@@ -22,6 +22,7 @@ const DIV_LIVE_AT = { wrap: 'divLiveWrap', subtitle: 'divLiveSubtitle', body: 'd
 
 let divAssignRows = null, divAssignLoading = false, divAssignError = '', divLimitTouched = false;
 let divLevel = 'all', divRem = 'all', divOpen = null;   // filters; the tapped box { name, size, way }
+let divSort = null;    // ↕ 12/8 ("these should be sortable"): as the ✖️ grid's (mult.js nextGridSort) — null = the class list
 let mdKind = 'mult';                                    // the switch: 'mult' | 'div'
 const divPicked = new Set();
 const divEl = id => document.getElementById(id);
@@ -72,6 +73,8 @@ const divEl = id => document.getElementById(id);
   divEl('divLevel').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) { divLevel = b.dataset.level; divOpen = null; renderDivGrid(); } });
   divEl('divRems').addEventListener('click', e => { const b = e.target.closest('[data-rem]'); if (b) { divRem = b.dataset.rem; divOpen = null; renderDivGrid(); } });
   divEl('divGrid').addEventListener('click', e => {
+    const th = e.target.closest('th[data-sort]');
+    if (th) { divSort = nextGridSort(divSort, th.dataset.sort); renderDivGrid(); return; }
     const td = e.target.closest('td.mult-tap');
     if (!td) return;
     const same = divOpen && divOpen.name === td.dataset.name && divOpen.size === td.dataset.size && divOpen.way === td.dataset.way;
@@ -238,18 +241,16 @@ const divShown = p => (divLevel === 'all' || p.level === divLevel) && (divRem ==
 function renderDivGrid() {
   divEl('divLevel').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.level === divLevel));
   divEl('divRems').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.rem === divRem));
-  const head1 = DIV_SIZES.map(s => `<th class="mult-size" colspan="${DIV_WAYS.length}">${escHtml(s)}</th>`).join('');
-  const head2 = DIV_SIZES.map(() => DIV_WAYS.map((w, i) => `<th${i ? '' : ' class="mult-size"'}>${escHtml(w.replace(' Division', '').replace(' Quotients', ''))}</th>`).join('')).join('');
-  const body = STUDENT_ROSTER.map(name => {
-    const mine = divProblems(name).filter(divShown);
+  const rows = gridSorted(STUDENT_ROSTER.map((name, i) => ({ name, i, cells: gridCounts(divProblems(name).filter(divShown), DIV_SIZES, DIV_WAYS) })), divSort);
+  const body = rows.map(({ name, cells }) => {
     return `<tr><td class="fact-nowrap">${escHtml(name)}</td>` + DIV_SIZES.map(size => DIV_WAYS.map(way => {
-      const list = mine.filter(p => p.size === size && p.way === way), right = list.filter(p => p.ok).length;
-      if (!list.length) return '<td style="text-align:center;color:var(--muted);">–</td>';
-      const pct = Math.round(right / list.length * 100), open = divOpen && divOpen.name === name && divOpen.size === size && divOpen.way === way;
-      return `<td class="mult-tap ${pct >= 80 ? 'mult-hi' : pct >= 60 ? 'mult-mid' : 'mult-low'}${open ? ' mult-open' : ''}" data-name="${escHtml(name)}" data-size="${escHtml(size)}" data-way="${escHtml(way)}"><strong>${pct}%</strong><div class="fact-sub">${right}/${list.length}</div></td>`;
+      const { right, n } = cells[`${size}|${way}`];
+      if (!n) return '<td style="text-align:center;color:var(--muted);">–</td>';
+      const pct = Math.round(right / n * 100), open = divOpen && divOpen.name === name && divOpen.size === size && divOpen.way === way;
+      return `<td class="mult-tap ${pct >= 80 ? 'mult-hi' : pct >= 60 ? 'mult-mid' : 'mult-low'}${open ? ' mult-open' : ''}" data-name="${escHtml(name)}" data-size="${escHtml(size)}" data-way="${escHtml(way)}"><strong>${pct}%</strong><div class="fact-sub">${right}/${n}</div></td>`;
     }).join('')).join('') + '</tr>';
   }).join('');
-  divEl('divGrid').innerHTML = `<table class="grid-table mult-grid"><thead><tr><th rowspan="2">Student</th>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody></table>`;
+  divEl('divGrid').innerHTML = `<table class="grid-table mult-grid"><thead>${gridHead(divSort, DIV_SIZES, DIV_WAYS, w => w.replace(' Division', '').replace(' Quotients', ''))}</thead><tbody>${body}</tbody></table>`;
   renderDivDetail();
 }
 function renderDivDetail() {

@@ -20,6 +20,7 @@ const MULT_LIVE_AT = { wrap: 'multLiveWrap', subtitle: 'multLiveSubtitle', body:
 
 let multAssignRows = null, multAssignLoading = false, multAssignError = '', multLimitTouched = false;
 let multLevel = 'all', multOpen = null;   // 'all' | 'With helpers' | 'On my own'; the tapped box { name, size, way }
+let multSort = null;   // ↕ { key: '<size>|<way>' or '<size>', dir: 1 lowest % first / -1 highest first } — null = the class list
 const multPicked = new Set();
 const multEl = id => document.getElementById(id);
 
@@ -59,6 +60,8 @@ const multEl = id => document.getElementById(id);
     <div id="multDetail"></div>`;
   multEl('multLevel').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) { multLevel = b.dataset.level; multOpen = null; renderMultGrid(); } });
   multEl('multGrid').addEventListener('click', e => {
+    const th = e.target.closest('th[data-sort]');
+    if (th) { multSort = nextGridSort(multSort, th.dataset.sort); renderMultGrid(); return; }
     const td = e.target.closest('td.mult-tap');
     if (!td) return;
     const same = multOpen && multOpen.name === td.dataset.name && multOpen.size === td.dataset.size && multOpen.way === td.dataset.way;
@@ -219,18 +222,16 @@ function multProblems(name) {
 const multShown = p => multLevel === 'all' || p.level === multLevel;
 function renderMultGrid() {
   multEl('multLevel').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.level === multLevel));
-  const head1 = MULT_SIZES.map(s => `<th class="mult-size" colspan="${MULT_WAYS.length}">${escHtml(s)}</th>`).join('');
-  const head2 = MULT_SIZES.map(() => MULT_WAYS.map((w, i) => `<th${i ? '' : ' class="mult-size"'}>${escHtml(w.replace('The ', ''))}</th>`).join('')).join('');
-  const body = STUDENT_ROSTER.map(name => {
-    const mine = multProblems(name).filter(multShown);
+  const rows = gridSorted(STUDENT_ROSTER.map((name, i) => ({ name, i, cells: gridCounts(multProblems(name).filter(multShown), MULT_SIZES, MULT_WAYS) })), multSort);
+  const body = rows.map(({ name, cells }) => {
     return `<tr><td class="fact-nowrap">${escHtml(name)}</td>` + MULT_SIZES.map(size => MULT_WAYS.map(way => {
-      const list = mine.filter(p => p.size === size && p.way === way), right = list.filter(p => p.ok).length;
-      if (!list.length) return '<td style="text-align:center;color:var(--muted);">–</td>';
-      const pct = Math.round(right / list.length * 100), open = multOpen && multOpen.name === name && multOpen.size === size && multOpen.way === way;
-      return `<td class="mult-tap ${pct >= 80 ? 'mult-hi' : pct >= 60 ? 'mult-mid' : 'mult-low'}${open ? ' mult-open' : ''}" data-name="${escHtml(name)}" data-size="${escHtml(size)}" data-way="${escHtml(way)}"><strong>${pct}%</strong><div class="fact-sub">${right}/${list.length}</div></td>`;
+      const { right, n } = cells[`${size}|${way}`];
+      if (!n) return '<td style="text-align:center;color:var(--muted);">–</td>';
+      const pct = Math.round(right / n * 100), open = multOpen && multOpen.name === name && multOpen.size === size && multOpen.way === way;
+      return `<td class="mult-tap ${pct >= 80 ? 'mult-hi' : pct >= 60 ? 'mult-mid' : 'mult-low'}${open ? ' mult-open' : ''}" data-name="${escHtml(name)}" data-size="${escHtml(size)}" data-way="${escHtml(way)}"><strong>${pct}%</strong><div class="fact-sub">${right}/${n}</div></td>`;
     }).join('')).join('') + '</tr>';
   }).join('');
-  multEl('multGrid').innerHTML = `<table class="grid-table mult-grid"><thead><tr><th rowspan="2">Student</th>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody></table>`;
+  multEl('multGrid').innerHTML = `<table class="grid-table mult-grid"><thead>${gridHead(multSort, MULT_SIZES, MULT_WAYS, w => w.replace('The ', ''))}</thead><tbody>${body}</tbody></table>`;
   renderMultDetail();
 }
 function renderMultDetail() {

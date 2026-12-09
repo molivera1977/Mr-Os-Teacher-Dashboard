@@ -214,8 +214,8 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .heat-cell:hover{transform:scale(1.15);}
 .heat-cell .q-num{font-size:.7rem;opacity:.8;}
 .heat-cell .q-pct{font-size:.78rem;font-weight:800;}
-.heat-0{background:#d4f0d4;color:#1a6a1a;border-color:#5aaa5a;}
-.heat-1{background:#b8e8b8;color:#1a5a1a;border-color:#4a9a4a;}
+.heat-0{background:#b8e8b8;color:#1a5a1a;border-color:#4a9a4a;}   /* 12/8 ("shouldn't darker green better at it"): the darker green = fewer wrong */
+.heat-1{background:#d4f0d4;color:#1a6a1a;border-color:#5aaa5a;}
 .heat-2{background:#fff3cc;color:#8a5a00;border-color:#ccaa00;}
 .heat-3{background:#ffe0b2;color:#8a3a00;border-color:#cc7a00;}
 .heat-4{background:#ffcdd2;color:#aa1a1a;border-color:#cc4444;}
@@ -459,6 +459,7 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .fact-table th.fact-sort:hover{color:var(--accent);}
 .fact-table th.fact-sorted{color:var(--text);}
 .fact-sort-arrow{font-size:.65rem;}
+.mult-grid th[data-sort]{cursor:pointer;user-select:none;} .mult-grid th[data-sort]:hover{color:var(--accent);} .mult-grid th.grid-sorted{color:var(--text);}   /* ↕ 12/8: the ✖️ / ➗ grids sort */
 .fact-table td.fact-open{outline:3px solid #2e7d32;outline-offset:-3px;}
 .fact-box{padding:10px 12px;background:var(--surface2);border-radius:10px;}
 .fact-box-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:.88rem;}
@@ -768,8 +769,8 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
         <div class="heatmap-grid" id="heatmapGrid"></div>
         <div class="heatmap-legend">
           <span style="font-size:.72rem;font-weight:700;color:var(--muted);">Wrong rate:</span>
-          <div class="legend-item"><div class="legend-dot heat-0" style="background:#d4f0d4;"></div>0–20%</div>
-          <div class="legend-item"><div class="legend-dot heat-1" style="background:#b8e8b8;"></div>21–40%</div>
+          <div class="legend-item"><div class="legend-dot heat-0" style="background:#b8e8b8;"></div>0–20%</div>
+          <div class="legend-item"><div class="legend-dot heat-1" style="background:#d4f0d4;"></div>21–40%</div>
           <div class="legend-item"><div class="legend-dot heat-2" style="background:#fff3cc;"></div>41–60%</div>
           <div class="legend-item"><div class="legend-dot heat-3" style="background:#ffe0b2;"></div>61–80%</div>
           <div class="legend-item"><div class="legend-dot heat-4" style="background:#ffcdd2;"></div>81–100%</div>
@@ -850,8 +851,8 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
         <div id="gkHeatQuizzes"></div>
         <div class="heatmap-legend">
           <span style="font-size:.72rem;font-weight:700;color:var(--muted);">Wrong rate:</span>
-          <div class="legend-item"><div class="legend-dot heat-0" style="background:#d4f0d4;"></div>0–20%</div>
-          <div class="legend-item"><div class="legend-dot heat-1" style="background:#b8e8b8;"></div>21–40%</div>
+          <div class="legend-item"><div class="legend-dot heat-0" style="background:#b8e8b8;"></div>0–20%</div>
+          <div class="legend-item"><div class="legend-dot heat-1" style="background:#d4f0d4;"></div>21–40%</div>
           <div class="legend-item"><div class="legend-dot heat-2" style="background:#fff3cc;"></div>41–60%</div>
           <div class="legend-item"><div class="legend-dot heat-3" style="background:#ffe0b2;"></div>61–80%</div>
           <div class="legend-item"><div class="legend-dot heat-4" style="background:#ffcdd2;"></div>81–100%</div>
@@ -3459,13 +3460,55 @@ function nbtTone(pct, tones) { return pct >= 80 ? tones.hi : pct >= 47 ? tones.m
 
 function factCellColor(pct, game) {
   if (isBaseTen(game)) return nbtTone(pct, { hi: '#b8e8b8', mid: '#fff3cc', bad: '#ffcdd2' });
-  if (pct >= 90) return '#d4f0d4';
-  if (pct >= 75) return '#b8e8b8';
+  if (pct >= 90) return '#b8e8b8';   // 12/8 ("shouldn't darker green better at it"): the darker green = more right
+  if (pct >= 75) return '#d4f0d4';
   if (pct >= 60) return '#fff3cc';
   if (pct >= 40) return '#ffe0b2';
   return '#ffcdd2';
 }
 
+/* ↕ SORT THE GRID (Marcos 12/8, on the ✖️ grid: "these should be sortable"), as the 🧮 fact chart's headers do: a way's column
+   sorts the students by their % on it — lowest first, tap again for highest first; a size sorts by all its ways together;
+   anyone with no tries there goes last; Student = the class list again. The ➗ grid (div.js) uses the same; here on the page, so each grid works without the other's file. */
+function nextGridSort(sort, key) {
+  if (key === 'name') return null;
+  return sort && sort.key === key ? { key, dir: -sort.dir } : { key, dir: 1 };
+}
+function gridSortTh(sort, key, label, { cls = '', attrs = '' } = {}) {
+  const on = sort ? sort.key === key : key === 'name';
+  const arrow = on ? (sort ? (sort.dir > 0 ? ' ▲' : ' ▼') : ' ▲') : '';
+  const tip = key === 'name' ? 'Tap: the class list' : 'Tap: lowest % first, again for highest first (no tries: last)';
+  return `<th${attrs} class="${[cls, on ? 'grid-sorted' : ''].filter(Boolean).join(' ')}" data-sort="${escHtml(key)}" title="${tip}">${label}<span class="fact-sort-arrow">${arrow}</span></th>`;
+}
+// each student's counts by '<size>|<way>' and by '<size>' (all its ways): { right, n }
+function gridCounts(mine, sizes, ways) {
+  const cells = {};
+  sizes.forEach(size => {
+    let r = 0, n = 0;
+    ways.forEach(way => {
+      const list = mine.filter(p => p.size === size && p.way === way), right = list.filter(p => p.ok).length;
+      cells[`${size}|${way}`] = { right, n: list.length };
+      r += right; n += list.length;
+    });
+    cells[size] = { right: r, n };
+  });
+  return cells;
+}
+function gridSorted(rows, sort) {
+  if (!sort) return rows;
+  const v = r => { const c = r.cells[sort.key]; return c && c.n ? c.right / c.n : null; };
+  return [...rows].sort((a, b) => {
+    const x = v(a), y = v(b);
+    if (x == null || y == null) return x == null && y == null ? a.i - b.i : x == null ? 1 : -1;
+    return (x - y) * sort.dir || a.i - b.i;
+  });
+}
+// the grid's two header rows and the Student cell, each one sorting
+function gridHead(sort, sizes, ways, wayLabel) {
+  const head1 = sizes.map(s => gridSortTh(sort, s, escHtml(s), { cls: 'mult-size', attrs: ` colspan="${ways.length}"` })).join('');
+  const head2 = sizes.map(s => ways.map((w, i) => gridSortTh(sort, `${s}|${w}`, escHtml(wayLabel(w)), { cls: i ? '' : 'mult-size' })).join('')).join('');
+  return `<tr>${gridSortTh(sort, 'name', 'Student', { attrs: ' rowspan="2"' })}${head1}</tr><tr>${head2}</tr>`;
+}
 function fmtWhen(d) {
   if (!d) return '—';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
@@ -11355,8 +11398,8 @@ function showHeatmapDetail(id, qText, wrong, total, pct, studentNames, picks = [
     : '<span style="color:var(--muted);font-size:.8rem;">None</span>';
 
   const heat = pct<=20?0:pct<=40?1:pct<=60?2:pct<=80?3:4;
-  const heatColors = ['#d4f0d4','#b8e8b8','#fff3cc','#ffe0b2','#ffcdd2'];
-  const heatTextColors = ['#1a6a1a','#1a5a1a','#8a5a00','#8a3a00','#aa1a1a'];
+  const heatColors = ['#b8e8b8','#d4f0d4','#fff3cc','#ffe0b2','#ffcdd2'];   // 12/8: the darker green = fewer wrong
+  const heatTextColors = ['#1a5a1a','#1a6a1a','#8a5a00','#8a3a00','#aa1a1a'];
 
   const popup = document.createElement('div');
   popup.id = 'heatmapDetailPopup';
@@ -12389,8 +12432,8 @@ function formatTime(s) {
   return m>0?`${m}m ${sec}s`:`${sec}s`;
 }
 </script>
-<script src="mult.js?v=0919030d"></script>
-<script src="div.js?v=a7518f41"></script>
+<script src="mult.js?v=f1047b09"></script>
+<script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
 <script src="todo.js?v=todo4"></script>
 </body>
