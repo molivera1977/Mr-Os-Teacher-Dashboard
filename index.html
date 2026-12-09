@@ -99,6 +99,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
 .status-pill.notstarted{background:var(--notstarted);color:var(--notstarted-text);border-color:var(--notstarted-border);}
 .status-pill.retry{background:var(--retry);color:var(--retry-text);border-color:var(--retry-border);}
 .infp-bests{font-size:.78rem;color:var(--muted);font-weight:700;white-space:nowrap;}
+.real-way{margin-top:3px;font-size:.72rem;font-weight:800;color:var(--muted);white-space:nowrap;text-align:left;}   /* ✅✅ the real test's way (12/9) */
 .on-question{margin-top:3px;font-size:.72rem;font-weight:800;color:var(--inprogress-text);white-space:nowrap;}   /* "on 14 of 34" under In Progress (11/5) */
 .live-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:-4px 0 12px;font-size:.8rem;font-weight:700;color:var(--muted);}   /* 📍 Right now (11/6) */
 .live-head label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--text);}
@@ -5767,7 +5768,7 @@ function renderAssignment() {
           <div class="score-bar-wrap">
             <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%"></div></div>
             <div class="score-num">${sfRow ? `${sfRow.right}/${sfRow.answered} so far` : `${best}/${maxScore}`}</div>
-          </div>`}
+          </div>`}${infp ? '' : step ? realWayStep(step, currentGame) : sfRow ? '' : realWayBest(student, currentGame)}
         </td>
         ${infp ? `<td class="infp-bests">${infpBestByLevel(infp).join(' · ') || '—'}</td>` : step ? `<td class="infp-bests step-best">${stepBestText(step, currentGame)}</td>` : `<td style="font-weight:800;color:${gradeColor};">${pct}% <span style="color:var(--muted);font-size:.75rem;">${sfRow ? 'so far' : grade}</span></td>`}
         <td style="color:var(--muted);white-space:nowrap;" title="Most recent attempt">${formatSessionDate(latestSessionDate(student))}</td>
@@ -11197,7 +11198,7 @@ function triesHtml(student, game = currentGame) {
         return `<button type="button" class="tr-sq ${m === 'worked' ? 'ok worked' : m}${plus ? ' back' : ''}${open(id) ? ' open' : ''}" data-tr-game="${escHtml(game)}" data-tr-name="${escHtml(student.name)}" data-tr-i="${i}" data-tr-id="${escHtml(id)}" title="${escHtml(id)} · ${say[m][1]}${plus ? `, then won back ${plus} ${back[id] > 1 ? 'points' : 'point'} on “try one like it”` : ''}">${say[m][0]}${plus ? `<span class="tr-plus">+${plus}</span>` : ''}</button>`;
       }).join('')}</div>${marks.some((m, k) => m === 'miss' && back[ids[k]]) ? '<div class="tr-note">✗ +½ or ✗ +1 = missed the question, then won back ½ point for each “try one like it” they got right.</div>' : ''}${!done && Number(s.score) > 0 && !marks.some(m => m === 'ok' || m === 'worked') ? '<div class="tr-note">This try came from an older page: only its misses were saved, not which ones were right.</div>' : ''}` : '';
       const isOpen = !!stripOpen && stripOpen.game === game && stripOpen.name === student.name && stripOpen.i === i;
-      return `<div class="tr-try"><div class="tr-line"><b>${escHtml(s.form || `Try ${i + 1}`)}</b> · ${formatSessionDate(sessionDate(s))} · <b>${won ? halfStr(s.score) : s.score}/${max}</b> (${pct}%${sf ? ` so far${won ? `: ${won} = ${halfStr(sf.right)}` : `, ${sf.right}`} of ${sf.answered}` : won ? `: ${won}` : ''}) · ⏱ ${s.elapsed != null ? formatTime(s.elapsed) : '—'} · left the page ${Number(s.tabSwitches) || 0}×${v > 1 ? ` · version ${v}` : ''} · ${done ? '✅ finished' : '🔄 still going'}</div>${strip}${isOpen ? `<div class="tr-qbox qx" data-tr-box="1"><div class="qx-note">Loading the question…</div></div>` : ''}</div>`;
+      return `<div class="tr-try"><div class="tr-line"><b>${escHtml(s.form || `Try ${i + 1}`)}</b> · ${formatSessionDate(sessionDate(s))} · <b>${won ? halfStr(s.score) : s.score}/${max}</b> (${pct}%${sf ? ` so far${won ? `: ${won} = ${halfStr(sf.right)}` : `, ${sf.right}`} of ${sf.answered}` : won ? `: ${won}` : ''})${realWayInline(s, game)} · ⏱ ${s.elapsed != null ? formatTime(s.elapsed) : '—'} · left the page ${Number(s.tabSwitches) || 0}×${v > 1 ? ` · version ${v}` : ''} · ${done ? '✅ finished' : '🔄 still going'}</div>${strip}${isOpen ? `<div class="tr-qbox qx" data-tr-box="1"><div class="qx-note">Loading the question…</div></div>` : ''}</div>`;
     }).join('') + '</div>';
 }
 function drawTriesRows() {
@@ -11718,6 +11719,7 @@ function openDetail(name) {
         <td style="padding:7px 10px;font-size:.82rem;font-weight:700;color:var(--text);">${label}</td>
         <td style="padding:7px 10px;font-size:.88rem;font-weight:800;color:var(--accent);">${s.score}/${maxScore}</td>
         <td style="padding:7px 10px;font-size:.82rem;font-weight:700;">${pct}%${sfTry ? ` so far (${sfTry.right} of ${sfTry.answered}${wonTry ? `: ${wonTry}` : ''})` : wonTry ? ` (${wonTry})` : ''}</td>
+        ${realWayGame(currentGame) ? `<td class="real-way-cell" style="padding:7px 10px;font-size:.82rem;font-weight:700;">${(r => r ? `${r.right}/${r.total} · ${r.pct}%` : '—')(realWayOf(s, currentGame))}</td>` : ''}
         <td style="padding:7px 10px;font-size:.82rem;color:var(--muted);white-space:nowrap;">${dateStr}</td>
         <td style="padding:7px 10px;font-size:.82rem;color:var(--muted);">${timeStr}</td>
         <td style="padding:7px 10px;font-size:.82rem;color:${(s.tabSwitches || 0) > 3 ? 'var(--red)' : 'var(--muted)'};">${Number(s.tabSwitches) || 0}</td>
@@ -11732,6 +11734,7 @@ function openDetail(name) {
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Attempt</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Score</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">%</th>
+          ${realWayGame(currentGame) ? '<th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);" title="The real test: a two-part question is 1 point, only when both parts are right">Real Test Way</th>' : ''}
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Date</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">On Task</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Left the Page</th>
@@ -11872,7 +11875,7 @@ function openProfile(name, scope) {
         tr.innerHTML = `
           <td>${label}</td>
           <td>${stepPill(w, student)}</td>
-          <td class="step-score">${stepScoreText(w, game)}</td>
+          <td class="step-score">${stepScoreText(w, game)}${realWayStep(w, game)}</td>
           <td colspan="2" class="infp-bests step-best">${stepBestText(w, game)}</td>
           <td style="color:var(--muted);">${w.last && w.last.elapsed != null ? formatTime(w.last.elapsed) : '—'}</td>
           <td style="color:var(--muted);">${(student.sessions||[]).length}</td>`;
@@ -11899,7 +11902,7 @@ function openProfile(name, scope) {
           <td>${own || `<span class="status-pill ${student.status}">${statusIcon(student.status)} ${statusLabel(student.status)}</span>`}${popOn ? `<div class="on-question">${popOn}</div>` : ''}</td>
           ${top ? `<td class="own-best">${maze ? escHtml(qpsCheckScore({ ...top, game })) : `${Number(top.score) || 0}/${Number(top.total) || 0}`}</td>
           <td style="color:${topColor};font-weight:800;">${topPct == null ? '—' : topPct + '%'}</td>
-          <td style="color:var(--muted);">—</td>` : ownRow ? '<td>—</td><td>—</td><td>—</td>' : `<td>${sfPop ? `${sfPop.right}/${sfPop.answered} so far` : `${student.bestScore}/${max}`}</td>
+          <td style="color:var(--muted);">—</td>` : ownRow ? '<td>—</td><td>—</td><td>—</td>' : `<td>${sfPop ? `${sfPop.right}/${sfPop.answered} so far` : `${student.bestScore}/${max}${realWayBest(student, game)}`}</td>
           <td style="color:${gradeColor};font-weight:800;">${pct}%${sfPop ? ' so far' : ''}</td>
           <td style="color:${gradeColor};font-weight:800;">${grade}</td>`}
           <td style="color:var(--muted);">${elapsed != null ? formatTime(elapsed) : '—'}</td>
@@ -12317,6 +12320,46 @@ function gatesHTML(game) {
 let needsMeToken = 0;
 function eventsOf(sess) {
   try { const list = JSON.parse((sess && sess.events) || '[]'); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+}
+
+// ✅✅ THE REAL TEST'S WAY (12/9, Marcos, after his class's real Inferences (Informational) FIAB: "the big component is the
+// fact that they need to get both answers right to receive credit" → "show both, but only to me on the dashboard, not to
+// the kids, at least not yet"). The real test gives a two-part question ONE point, and only when BOTH parts are right; the
+// site gives each part its own point (his 11/22 pick: "I want to see where they make a mistake"), so a part is out of 14.
+// Each FINISHED try of these four parts also shows its score the real test's way (out of 10): on this dashboard only —
+// the site, the kids' screens and every pass mark stay as they are.
+function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'].includes(game); }
+function realWayOf(sess, game) {
+  const cfg = SKILL_REPORTS[game];
+  if (!realWayGame(game) || !cfg || !sess || sess.status !== 'complete') return null;
+  const missed = missedWithTables(sess.wrongQuestions);
+  const whole = new Map();   // question number → every one of its parts right ("A03" from "A03.A" and "A03.B")
+  Object.keys(cfg.bank).filter(id => id[0] === cfg.form).forEach(id => {
+    const q = id.split('.')[0];
+    whole.set(q, (whole.has(q) ? whole.get(q) : true) && !missed.has(id));
+  });
+  if (!whole.size) return null;
+  const right = [...whole.values()].filter(Boolean).length;
+  return { right, total: whole.size, pct: Math.round(right / whole.size * 100) };
+}
+function realWayHtml(sess, game) {
+  const r = realWayOf(sess, game);
+  return r ? `<div class="real-way" title="The real test: a two-part question is 1 point, only when both parts are right (this site gives each part a point)">Real test way: ${r.right}/${r.total} · ${r.pct}%</div>` : '';
+}
+// a student's best finished try (most points the site's way: the try their best score is)
+function realWayBest(student, game) {
+  const best = ((student && student.sessions) || []).filter(s => s.status === 'complete')
+    .reduce((b, s) => (!b || (Number(s.score) || 0) > (Number(b.score) || 0) ? s : b), null);
+  return realWayHtml(best, game);
+}
+// a gated step's shown try (as stepScoreText: the best once passed, else the newest)
+function realWayStep(w, game) {
+  return w && w.state !== 'notstarted' ? realWayHtml(w.state === 'passed' ? w.best : w.last, game) : '';
+}
+// one try's line under the results table: " · real test way 8/10 (80%)"
+function realWayInline(sess, game) {
+  const r = realWayOf(sess, game);
+  return r ? ` · <span class="real-way-inline" title="The real test: a two-part question is 1 point, only when both parts are right">real test way <b>${r.right}/${r.total}</b> (${r.pct}%)</span>` : '';
 }
 function renderNeedsMe(cfg, data) {
   const wrap = document.getElementById('needsMeWrap');
