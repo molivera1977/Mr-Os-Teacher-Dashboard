@@ -354,12 +354,25 @@ function todoKidPanelHtml(name) {
   const btn = (k, how, text, off) => `<button type="button" class="todo-order-btn" data-kmove="${how}" data-site="${escHtml(k)}"${off ? ' disabled' : ''}>${text}</button>`;
   const row = (k, i) => `<li class="todo-order-row" data-site="${escHtml(k)}"><span class="todo-order-num">${i + 1}</span><span class="todo-order-name">${escHtml(labelOf[k] || k)}` +
     `${saved && !saved.includes(k) ? '<small>🆕 new on the list — move it where you want it</small>' : ''}</span>` +
-    btn(k, 'up', '⬆️ Up', i === 0) + btn(k, 'down', '⬇️ Down', i === shown.length - 1) + btn(k, 'top', '⏫ To the top', i === 0) + '</li>';
+    btn(k, 'up', '⬆️ Up', i === 0) + btn(k, 'down', '⬇️ Down', i === shown.length - 1) + btn(k, 'top', '⏫ To the top', i === 0) +
+    `<button type="button" class="todo-order-x" data-kx="${escHtml(k)}" title="Finished — take it off ${who}'s list" aria-label="Take ${escHtml(labelOf[k] || k)} off ${who}'s list">✕</button></li>`;
   return `<div class="owe-kid-order" id="todoKidPanel" data-kid="${escHtml(name)}"><div class="owe-kid-order-head">⬆️⬇️ ${who}'s own order — only ${who}'s To-Do list and this row` +
     ` (everyone else keeps the class order) · ${saved ? 'saved to your sheet' : 'the class order now'} <span id="todoKidStatus">${escHtml(todoKid(name).msg)}</span></div>` +
     (shown.length ? `<ol class="todo-order-list">${shown.map(row).join('')}</ol>` : `<p class="owe-pick-n">Nothing is on ${who}'s list right now.</p>`) +
     `<div class="owe-kid-order-foot"><button type="button" class="todo-order-reset" id="todoKidReset"${saved ? '' : ' disabled'}>↶ Back to the class order</button>` +
     `<button type="button" class="todo-order-reset" id="todoKidClose">✕ Close</button></div></div>`;
+}
+// ✕ on a line (12/9, Marcos: "Add ✕ there too"): the same as the ✕ on that student's chips for that site (index.html
+// setOweClear) — off their row and their To-Do list only; ↶ Put back is on the row
+async function todoKidTakeOff(name, site) {
+  const row = [...document.querySelectorAll('#oweList .owe-row')].find(r => r.querySelector('.owe-name')?.dataset.profile === name);
+  const refs = row ? [...row.querySelectorAll('.owe-chip-wrap')].filter(w => w.querySelector('.owe-chip')?.dataset.site === site)
+    .map(w => oweXRefs[Number(w.querySelector('.owe-x').dataset.ref)]).filter(Boolean) : [];
+  if (!refs.length) return;
+  todoKidSay(name, '⏳ Taking it off…');
+  await Promise.all(refs.map(r => setOweClear(r.name, r.b, r.print, `clear|${r.print}`)));
+  const label = todoSiteLabels()[site] || site;
+  todoKidSay(name, oweSaveMsg.startsWith('✅') ? `✅ ${label} is off ${todoFirst(name)}'s list. ↶ Put back is on the row.` : oweSaveMsg);
 }
 function todoKidSay(name, t) {
   todoKid(name).msg = t;
@@ -395,6 +408,8 @@ document.addEventListener('click', e => {
   const name = panel.dataset.kid;
   if (e.target.closest('#todoKidClose')) { todoKidOpen = null; renderOwed(); return; }
   if (e.target.closest('#todoKidReset')) { todoKidSet(name, null); return; }
+  const x = e.target.closest('[data-kx]');
+  if (x) { todoKidTakeOff(name, x.dataset.kx); return; }
   const b = e.target.closest('[data-kmove]');
   if (!b) return;
   const shown = todoKidSites(name), k = b.dataset.site, i = shown.indexOf(k);
