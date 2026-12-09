@@ -115,7 +115,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
 .live-chip.ok{background:var(--complete);color:var(--complete-text);border-color:var(--complete-border);}
 .live-chip.ok2{background:var(--inprogress);color:var(--inprogress-text);border-color:var(--inprogress-border);}
 .live-chip.miss{background:var(--flagged);color:var(--flagged-text);border-color:var(--flagged-border);}
-.live-missed{font-size:.75rem;font-weight:700;color:var(--flagged-text);margin-top:5px;line-height:1.45;}
+.live-missed{font-size:.78rem;font-weight:600;color:var(--text);margin-top:5px;line-height:1.5;}
 /* 📍 Right Now, like Mrs. Wright's Class Scores (11/23): a box is a button; its question opens under the student */
 /* 11/26 · question boxes by version, picks counted · the class grid · more to tap */
 .qx-ver{border-top:1px dashed var(--border);padding-top:8px;margin-top:8px;}
@@ -191,7 +191,10 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .lb-pick{color:var(--flagged-text);}
 .lb-right{color:var(--complete-text);}
 .live-box .lb-note{color:var(--muted);font-size:.74rem;margin-top:3px;}
-.live-missed-title{font-weight:800;}
+.live-missed-title{font-weight:800;color:var(--flagged-text);cursor:pointer;width:max-content;}
+.live-missed .lm-id{font-weight:800;}
+.live-missed .lm-tag{color:var(--muted);font-weight:600;}
+.live-chip.next{background:var(--surface2);color:var(--muted);border-color:var(--border);}   /* ⏳ 12/8: not answered yet */
 .live-missed ul{margin:2px 0 0;padding-left:18px;}
 .live-missed li{margin:2px 0;}
 .live-missed .lm-row{display:block;}
@@ -261,6 +264,9 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .qbq-row{display:flex;align-items:flex-start;gap:8px;padding:6px 10px;border-radius:9px;margin-bottom:4px;border:1px solid;}
 .qbq-row.ok{background:var(--complete);border-color:var(--complete-border);color:var(--complete-text);}
 .qbq-row.miss{background:var(--flagged);border-color:var(--flagged-border);color:var(--flagged-text);}
+.qbq-row.next{background:var(--surface2);border-color:var(--border);color:var(--muted);}   /* ⏳ 12/8: not answered yet */
+.qbq-now{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--surface);}
+.qbq-version{color:var(--blue);}
 .qbq-row{cursor:pointer;}
 .qbq-row.qbq-flash{box-shadow:0 0 0 3px var(--accent);transition:box-shadow .3s;}
 .student-jump{cursor:pointer;}
@@ -8905,8 +8911,15 @@ function liveStudent(name, rows, screens, cfg) {
       : answered ? `Question ${Math.min(answered + 1, total || answered + 1)} of ${total}`   // the old page: the one after those answered
       : 'Just started';
     const said = !done && on && on.say ? String(on.say) : '';
-    const row = { ...base, v: tryVersion(newest), marks: boxes, worked, back, right: rowRight, answered, unboxed: Math.max(0, answered - boxes.size), where: said || where,
-      step: [cfg.labels[newest.game] || newest.game, String(newest.form || '').replace(/ · .*/, '')].filter(Boolean).join(' · '), waiting: false, done };
+    // 🔢 12/8 (Marcos: "and i should know which version they are on"): the version, on a part with 2 or more
+    const v = tryVersion(newest), unboxed = Math.max(0, answered - boxes.size);
+    // ⏳ 12/8 (Marcos: "i want to see all the questions here too"): the ones not answered yet as gray boxes, in the order still
+    // to come — when the part's whole list is known and every answer has a box (a page from before the answer log: none)
+    const list = done || unboxed ? null : partListOf(newest.game, total);
+    const lastAnswer = [...events].reverse().find(e => e && e.e === 'answer' && e.id);
+    const next = list ? stillToCome(list.boxes, id => boxes.has(id) || worked.has(id), lastAnswer ? String(lastAnswer.id) : '') : [];
+    const row = { ...base, v, marks: boxes, worked, back, right: rowRight, answered, unboxed, where: said || where, next,
+      step: [cfg.labels[newest.game] || newest.game, String(newest.form || '').replace(/ · .*/, ''), versionWord(newest.game, v)].filter(Boolean).join(' · '), waiting: false, done };
     // a place in words with nothing answered yet (a practice step): no "0 of 0 right", no "no questions answered yet";
     // QPS's step line is the row's own words ("Stop 6 Bossy R · Check"), not cut at the first " · "
     return { ...row, quiet: !!said && !answered, ...(cfg.stepOf ? { step: cfg.stepOf(newest) } : {}) };
@@ -8937,6 +8950,15 @@ let liveToken = 0;
 // last drawing, so a tap draws it again; the 30 s update keeps the box open (by name and question).
 const liveOpen = {};
 const liveLast = {};
+// 12/8 (Marcos: "maybe i dont need to see all this unless i click it"): each student's Missed so far is folded; the ones
+// opened stay open through the 30 s update ("panel|name")
+const liveMissedOpen = new Set();
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d || !d.matches || !d.matches('details.live-missed')) return;
+  const key = `${d.dataset.liveBody}|${d.dataset.liveName}`;
+  if (d.open) liveMissedOpen.add(key); else liveMissedOpen.delete(key);
+}, true);
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.live-chip[data-live-id], .live-missed li[data-live-id]');   // 11/26: a missed line too
   if (!b) return;
@@ -8953,6 +8975,13 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
   const cfg = LIVE_LESSONS[game];
   if (!cfg) { wrap.style.display = 'none'; return; }
   const token = ++liveToken;
+  // 🔢 12/8: a panel of parts (cfg.group): their own files (which parts have versions, each version's words) — read once,
+  // never waited for: the panel draws now, and again when one lands — only if no newer drawing started meanwhile (that one
+  // asks for them too); a file that does not open: no second drawing, the bank's words stay
+  const formsToRead = [...new Set((cfg.group || []).map(g => SKILL_REPORTS[g])
+    .filter(r => r && r.site && !reviewFormReady[reviewFormUrl(r.site, r.form)]).map(r => `${r.site}|${r.form}`))];
+  if (formsToRead.length) Promise.all(formsToRead.map(k => { const [site, form] = k.split('|'); return loadReviewForm(site, form).then(() => true, () => false); }))
+    .then(got => { if (got.some(Boolean) && token === liveToken && at.game() === game) renderRightNow(data, at); });
   const screensRead = cfg.site ? loadLiveScreens(cfg.site) : Promise.resolve({ names: {}, gates: {} });
   // a panel whose words come from a file (GK: the hub's question files) waits for it; a failed read draws ids
   (cfg.ready ? Promise.all([screensRead, cfg.ready().catch(() => null)]).then(([sc]) => sc) : screensRead).then(screens => {
@@ -8977,13 +9006,14 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
     const clock = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     const markLabel = { ok: '✓', ok2: '2nd', miss: '✗' };
     const markTip = { ok: 'right on the first try', ok2: 'right on the second try', miss: 'missed' };
-    const markSays = { ok: '✓ right', ok2: '✓ right on the second try', miss: '✗ missed' };
+    const markSays = { ok: '✓ right', ok2: '✓ right on the second try', miss: '✗ missed', next: '⏳ not answered yet' };
     liveLast[at.body] = { data, at };
     const open = liveOpen[at.body];
     const pickWord = cfg.facts ? 'typed' : 'picked';
     const rows = people.map(x => {
       const own = { ...(x.asked || {}), ...x.missText };   // the row's own words: a miss's, else the answer's (11/24)
-      const qText = id => (cfg.textOf ? plainText(cfg.textOf(id, own, x.game)) : cfg.questions ? plainText(cfg.questions[id]) : own[id]) || id;
+      // 🔢 12/8: the 4th-grade SBAC reviews name a question as the student's version reads it (version 2's own passage + words)
+      const qText = id => ((cfg.questions && versionLabel(x.game, id, x.v)) || (cfg.textOf ? plainText(cfg.textOf(id, own, x.game)) : cfg.questions ? plainText(cfg.questions[id]) : own[id])) || id;
       const boxName = id => (cfg.chipOf && cfg.chipOf(id)) || id;   // vocab (11/20): the word, not W4101
       // 🔎 (11/23, like Mrs. Wright's Class Scores): a box's saved misses — a True/False table's wrong rows ("A12.2") under
       // its question; a fact, its latest miss. Each: the words, what they picked, the right answer when it is known.
@@ -9000,12 +9030,15 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
       const pickRight = (id, m) => [m.pick ? `<span class="lb-pick">✗ ${pickWord} ${escHtml(m.pick)}</span>` : '',
         rightOf(id, m) ? `<span class="lb-right">✓ right ${escHtml(rightOf(id, m))}</span>` : ''].filter(Boolean).join(' · ');
       const isOpen = id => !!open && open.name === x.name && open.id === id;
-      const chips = [...x.marks].map(([id, m]) =>
+      const answeredChips = [...x.marks].map(([id, m]) =>
         `<button type="button" class="live-chip ${m}${x.worked.has(id) ? ' worked' : ''}${isOpen(id) ? ' open' : ''}" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(id)}" aria-expanded="${isOpen(id)}" title="${escHtml(`${id} · ${x.worked.has(id) ? 'right (worked out)' : markTip[m]}${qText(id) !== id ? ' · ' + qText(id) : ''}`)}">${escHtml(boxName(id))} ${markLabel[m]}${m === 'miss' && x.back && x.back[id] ? ` +${halfStr(x.back[id])}` : ''}</button>`).join('');
-      const openId = [...x.marks.keys()].find(isOpen);
+      // ⏳ 12/8: the ones not answered yet, gray, in the order still to come (tap one: its question)
+      const nextChips = (x.next || []).map(id =>
+          `<button type="button" class="live-chip next${isOpen(id) ? ' open' : ''}" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(id)}" aria-expanded="${isOpen(id)}" title="${escHtml(`${id} · not answered yet${qText(id) !== id ? ' · ' + qText(id) : ''}`)}">${escHtml(boxName(id))}</button>`).join('');
+      const openId = [...x.marks.keys(), ...(x.next || [])].find(isOpen);
       let box = '';
       if (openId) {
-        const m = x.marks.get(openId);
+        const m = x.marks.get(openId) || 'next';
         const own = m === 'miss' ? missesOf(openId) : [];
         const lines = own.length
           ? own.map(e => `${labelOf(openId, e) ? `<div class="lb-q">${escHtml(labelOf(openId, e))}</div>` : ''}${pickRight(openId, e) ? `<div>${pickRight(openId, e)}</div>` : ''}`).join('')
@@ -9019,14 +9052,18 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
       }
       // MISSED SO FAR, one question a line (11/23): ✗ what they picked · ✓ the right answer; a table: a line per wrong row
       const missedIds = [...x.marks].filter(([, m]) => m === 'miss').map(([id]) => id);   // 👆 11/26: a line opens its question
+      // 12/8 (Marcos: "it all just looks too much and is difficult to read with it being all red"): the box's name in bold,
+      // the "(skill) [passage]" soft gray, the words plain dark, only ✗ what they picked red
+      const soft = h => h.replace(/^(\([^)]*\)\s*(?:\[[^\]]*\]\s*)?)/, '<span class="lm-tag">$1</span>');
+      const idB = id => `<b class="lm-id">${escHtml(boxName(id))}</b>`;
       const missed = [...x.marks].filter(([, m]) => m === 'miss').map(([id]) => {
         const own = missesOf(id);
-        const plain = boxName(id) !== id ? `${escHtml(boxName(id))} — ${escHtml(qText(id))}` : qText(id) === id ? escHtml(id) : `${escHtml(id)} ${escHtml(qText(id))}`;
+        const plain = boxName(id) !== id ? `${idB(id)} — ${escHtml(qText(id))}` : qText(id) === id ? idB(id) : `${idB(id)} ${soft(escHtml(qText(id)))}`;
         if (!own.length) return plain;
-        const one = e => [escHtml(labelOf(id, e)), pickRight(id, e)].filter(Boolean).join(' — ');
+        const one = e => [soft(escHtml(labelOf(id, e))), pickRight(id, e)].filter(Boolean).join(' — ');
         const sep = boxName(id) !== id ? ' — ' : ' ';   // vocab: "adaptation — Which one shows adaptation?" (as before)
-        if (own.length > 1) return `${escHtml(boxName(id))}${sep}${own.map(e => `<span class="lm-row">${one(e)}</span>`).join('')}`;
-        return labelOf(id, own[0]) ? `${escHtml(boxName(id))}${sep}${one(own[0])}` : [escHtml(boxName(id)), pickRight(id, own[0])].filter(Boolean).join(' — ');
+        if (own.length > 1) return `${idB(id)}${sep}${own.map(e => `<span class="lm-row">${one(e)}</span>`).join('')}`;
+        return labelOf(id, own[0]) ? `${idB(id)}${sep}${one(own[0])}` : [idB(id), pickRight(id, own[0])].filter(Boolean).join(' — ');
       });
       const won = wonText(x.right, wonTotal(x.back));
       const pct = x.answered ? Math.round((x.right / x.answered) * 100) : null;
@@ -9037,15 +9074,15 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
           ${x.detail ? `<small class="live-detail">${escHtml(x.detail)}</small>` : ''}
           ${x.waiting ? '<div class="live-wait">⏸ Waiting for you to say they can go on</div>' : ''}
           ${x.quiet ? '' : `<small>${halfStr(x.right)} of ${x.answered} ${won ? 'points' : 'right'}${x.done ? '' : ' so far'}${pct == null ? '' : `<span class="live-pct ${pctCls}">${pct}%</span>`}</small>${won ? `<small class="live-won">${won}</small>` : ''}`}</div>
-        <div><div class="live-chips">${chips || (x.quiet ? '' : (x.unboxed || x.answered ? '' : '<span class="live-when">no questions answered yet</span>'))}${x.unboxed ? `<span class="live-when live-unboxed">+${x.unboxed} right on the older page (no box)</span>` : ''}</div>
+        <div><div class="live-chips">${answeredChips || (x.quiet ? '' : (x.unboxed || x.answered ? '' : '<span class="live-when">no questions answered yet</span>'))}${nextChips}${x.unboxed ? `<span class="live-when live-unboxed">+${x.unboxed} right on the older page (no box)</span>` : ''}</div>
           ${box}
-          ${missed.length ? `<div class="live-missed"><div class="live-missed-title">Missed so far</div><ul>${missed.map((l, k) => `<li class="lm-tap" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(missedIds[k])}" title="Tap: open this question">${l}</li>`).join('')}</ul></div>` : ''}</div>
+          ${missed.length ? `<details class="live-missed" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}"${liveMissedOpen.has(`${at.body}|${x.name}`) ? ' open' : ''}><summary class="live-missed-title">Missed${x.done ? '' : ' so far'} (${missed.length})</summary><ul>${missed.map((l, k) => `<li class="lm-tap" data-live-body="${escHtml(at.body)}" data-live-name="${escHtml(x.name)}" data-live-id="${escHtml(missedIds[k])}" title="Tap: open this question">${l}</li>`).join('')}</ul></details>` : ''}</div>
       </div>`;
     }).join('');
     document.getElementById(at.body).innerHTML = `
       <div class="live-head">
         <label><input type="checkbox" id="${at.auto}" ${autoOn ? 'checked' : ''} onchange="setLiveAuto(this.checked)"/> Keep this up to date (every 30 s)</label>
-        <span>${cfg.legend || `✓ right${cfg.group ? '' : ' · 2nd = right on the second try'} · ✗ missed${people.some(x => x.worked.size) ? ' · dashed ✓ = worked out from the score' : ''}${people.some(x => wonTotal(x.back)) ? ' · +½ / +1 = won back on “try one like it”' : ''} · tap a box for the question`}</span>
+        <span>${cfg.legend || `✓ right${cfg.group ? '' : ' · 2nd = right on the second try'} · ✗ missed${people.some(x => x.next && x.next.length) ? ' · gray = not answered yet' : ''}${people.some(x => x.worked.size) ? ' · dashed ✓ = worked out from the score' : ''}${people.some(x => wonTotal(x.back)) ? ' · +½ / +1 = won back on “try one like it”' : ''} · tap a box for the question`}</span>
       </div>${rows}`;
     wrap.style.display = 'block';
   });
@@ -9228,20 +9265,34 @@ function renderQuestionByQuestion(student) {
   const cfg = SKILL_REPORTS[currentGame];
   if (!cfg) return '';
   const finished = (student.sessions || []).filter(s => s.status === 'complete');
-  if (!finished.length) return '';
+  // ⏳ 12/8 (Marcos, on a student still working: "It should have all of the questions"): the try they are on — their newest,
+  // not finished — every question: ✅ / ❌ so far, ⏳ the ones not answered yet in the order still to come, and its version
+  const tsOf = s => { const d = sessionDate(s); return d ? d.getTime() : 0; };
+  const newest = (student.sessions || []).reduce((b, s) => (!b || tsOf(s) >= tsOf(b) ? s : b), null);
+  const working = newest && newest.status !== 'complete' && partListOf(currentGame, newest.total) ? newest : null;
+  if (!finished.length && !working) return '';
+  // 🔢 12/8: the part's site file (each version's words) — read once; the window draws again when it lands
+  if (cfg.site && !reviewFormReady[reviewFormUrl(cfg.site, cfg.form)]) {
+    const game = currentGame, name = student.name;
+    loadReviewForm(cfg.site, cfg.form).then(() => qbqFormLanded(game, name), () => {});
+  }
 
   const parts = Object.keys(cfg.bank).filter(id => id[0] === cfg.form)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const label = id => {
-    const m = /^\(([^)]+)\)\s*(?:\[([^\]]+)\]\s*)?(.*)$/.exec(cfg.bank[id] || '') || [];
-    return { skill: m[1] || 'Unsorted', passage: m[2] || '', text: m[3] || cfg.bank[id] || id };
+  // a question's skill, passage and words — as the try's version reads them (🔢 12/8: version 2's own passage and words)
+  const label = (id, v = 0) => {
+    const own = versionLabel(currentGame, id, v);
+    const m = /^\(([^)]+)\)\s*(?:\[([^\]]+)\]\s*)?(.*)$/.exec(own || cfg.bank[id] || '') || [];
+    return { skill: m[1] || 'Unsorted', passage: m[2] || '', text: m[3] || cfg.bank[id] || id, own: !!own };
   };
 
   const blocks = finished.map((sess, i) => {
     const missed = missedWithTables(sess.wrongQuestions);   // ▦ 11/30: a missed statement misses its table
     const picks  = parsePicks(sess.wrongQuestions);
+    const ok     = id => !missed.has(id);
     const right  = parts.filter(id => !missed.has(id)).length;
     const v      = tryVersion(sess), said = missWordsOf(sess);   // 11/26: a retry's version and the words it saw
+    const vWord  = versionWord(currentGame, v);   // 🔢 12/8: every try says its version (a part with 2 or more)
 
     const skills = {};
     parts.forEach(id => {
@@ -9257,18 +9308,7 @@ function renderQuestionByQuestion(student) {
         return `<button type="button" class="qbq-skill" data-skill="${escHtml(s)}" onclick="jumpQbqSkill(this)" title="Tap: its questions" style="background:${factCellColor(pct, currentGame)};border-color:${skillBarColor(pct, currentGame)}">${escHtml(s)} <b>${v.right}/${v.total}</b></button>`;
       }).join('');
 
-    const rows = parts.map(id => {
-      const L = label(id), ok = !missed.has(id);
-      const pick = !ok && picks[id] != null ? ` <span class="qbq-pick">— picked: ${escHtml(picks[id])}</span>` : '';
-      return `<div class="qbq-row ${ok ? 'ok' : 'miss'}" title="Click to see the answer choices"
-        data-qid="${escHtml(id)}" data-name="${escHtml(student.name)}" data-pick="${!ok && picks[id] != null ? escHtml(picks[id]) : ''}"
-        data-missed="${ok ? '' : '1'}" data-v="${v}" data-said="${escHtml(said[id] || '')}" data-rows="${escHtml(rowsMissedOf(missed, id).join(' '))}" onclick="toggleQbqChoices(this)">
-        <span class="qbq-mark">${ok ? '✅' : '❌'}</span>
-        <span class="qbq-id">${escHtml(id)}</span>
-        <span class="qbq-text">${L.passage ? `<span class="qbq-passage">${escHtml(L.passage)} · </span>` : ''}${escHtml(!ok && v > 1 && said[id] ? said[id] : L.text)}${pick}</span>
-        <span class="qbq-skilltag">${escHtml(L.skill)}</span>
-      </div>`;
-    }).join('');
+    const rows = parts.map(id => qbqRowHtml(student, id, ok(id) ? 'ok' : 'miss', { label: label(id, v), picks, missed, v, said })).join('');
 
     const when = sessionDate(sess);
     // A question re-asked after the student closed and reopened the review can be
@@ -9278,13 +9318,59 @@ function renderQuestionByQuestion(student) {
     const gapNote = gap > 0 && Number(sess.total) === parts.length
       ? `<div class="qx-note" style="margin-bottom:6px;">Saved score is ${sess.score}/${sess.total}: ${gap} question${gap > 1 ? 's were' : ' was'} asked again after they left and came back, and answered right the second time — the list shows their first answer.</div>` : '';
     return `<div class="qbq-attempt">
-      <div class="qbq-head">Attempt ${i + 1}${finished.length > 1 && i === finished.length - 1 ? ' (latest)' : ''}${v > 1 ? ` · version ${v}` : ''} · <b>${right} of ${parts.length} right</b>${when ? ` <span class="qbq-when">${formatSessionDate(when)}</span>` : ''}</div>${gapNote}
+      <div class="qbq-head">Attempt ${i + 1}${finished.length > 1 && i === finished.length - 1 ? ' (latest)' : ''}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''} · <b>${right} of ${parts.length} right</b>${when ? ` <span class="qbq-when">${formatSessionDate(when)}</span>` : ''}</div>${gapNote}
       <div class="qbq-skills">${skillChips}</div>
       <details class="qbq-list" ${i === finished.length - 1 ? 'open' : ''}><summary>Every question (${right} ✅ · ${parts.length - right} ❌)</summary>${rows}</details>
     </div>`;
   }).reverse().join('');
 
-  return `<div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em;">📝 Question by Question</div>${blocks}`;
+  return `<div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em;">📝 Question by Question</div>${working ? qbqWorkingHtml(student, working, parts, label, finished.length + 1) : ''}${blocks}`;
+}
+// One question's line in a student's window: ✅ right · ❌ missed (with what they picked) · ⏳ not answered yet. A tap opens
+// its answer choices (their version's; their pick marked on a miss).
+function qbqRowHtml(student, id, mark, { label: L, picks = {}, missed = new Set(), v = 0, said = {} }) {
+  const miss = mark === 'miss', pick = miss && picks[id] != null ? picks[id] : null;
+  const words = miss && v > 1 && !L.own && said[id] ? said[id] : L.text;   // a version 2 miss's own words when the file is not here
+  return `<div class="qbq-row ${mark}" title="Click to see the answer choices"
+        data-qid="${escHtml(id)}" data-name="${escHtml(student.name)}" data-pick="${pick != null ? escHtml(pick) : ''}"
+        data-missed="${miss ? '1' : ''}" data-v="${v}" data-said="${escHtml(said[id] || '')}" data-rows="${escHtml(rowsMissedOf(missed, id).join(' '))}" onclick="toggleQbqChoices(this)">
+        <span class="qbq-mark">${mark === 'ok' ? '✅' : miss ? '❌' : '⏳'}</span>
+        <span class="qbq-id">${escHtml(id)}</span>
+        <span class="qbq-text">${L.passage ? `<span class="qbq-passage">${escHtml(L.passage)} · </span>` : ''}${escHtml(words)}${pick != null ? ` <span class="qbq-pick">— picked: ${escHtml(pick)}</span>` : ''}</span>
+        <span class="qbq-skilltag">${escHtml(L.skill)}</span>
+      </div>`;
+}
+// ⏳ 12/8: the try a student is on — every question of it: the ones answered in the order they answered them (✅ / ❌ with
+// what they picked), then ⏳ the ones not answered yet in the order still to come. A part counts as answered when the try's
+// log says so or its miss is saved; a right answer from before a page reload (no log) is said, not guessed.
+function qbqWorkingHtml(student, sess, parts, label, n) {
+  const v = tryVersion(sess), vWord = versionWord(currentGame, v), said = missWordsOf(sess), picks = parsePicks(sess.wrongQuestions);
+  const { marks, last, order, missed } = tryAnswers(sess);
+  const markOf = id => marks.get(id) || marks.get(id.replace(ROW_ID, '')) || '';
+  const doneIds = parts.filter(id => markOf(id));
+  const firstAt = id => { const k = order.indexOf(id); const b = order.indexOf(id.replace(ROW_ID, '')); return k >= 0 ? k : b >= 0 ? b : -1; };
+  const answered = [...doneIds].sort((a, b) => firstAt(a) - firstAt(b) || parts.indexOf(a) - parts.indexOf(b));
+  const coming = stillToCome(parts, id => !!markOf(id), last);
+  const right = answered.filter(id => markOf(id) === 'ok').length, wrong = answered.length - right;
+  const unlogged = Math.max(0, Math.round(Number(sess.score) || 0) - right);
+  const evs = eventsOf(sess), lastEv = evs[evs.length - 1], on = lastEv && lastEv.e === 'on' ? lastEv : null;
+  const at = sessionDate(sess);
+  const rows = [...answered.map(id => qbqRowHtml(student, id, markOf(id), { label: label(id, v), picks, missed, v, said })),
+    ...coming.map(id => qbqRowHtml(student, id, 'next', { label: label(id, v), v }))].join('');
+  return `<div class="qbq-now">
+      <div class="qbq-head">🔄 <b>Not finished</b> · Attempt ${n}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''}${on && on.q ? ` · on ${escHtml(String(on.q))} of ${escHtml(String(on.of || ''))}` : ''} · <b>${right} right · ${wrong} missed · ${coming.length} not answered yet</b>${at ? ` <span class="qbq-when">last saved ${formatSessionDate(at)}</span>` : ''}</div>
+      ${unlogged ? `<div class="qx-note" style="margin-bottom:6px;">${unlogged} more answered right before the page was reloaded — which one${unlogged > 1 ? 's' : ''} wasn't saved, so ${unlogged > 1 ? 'they show' : 'it shows'} with ⏳.</div>` : ''}
+      <details class="qbq-list" open><summary>Every question (${right} ✅ · ${wrong} ❌ · ${coming.length} ⏳ not answered yet)</summary>${rows}</details>
+    </div>`;
+}
+// 🔢 12/8: a part's file landed after a student's window opened — the window's question list again, in their version's words
+function qbqFormLanded(game, name) {
+  const wrongEl = document.getElementById('detailWrongQs');
+  if (!wrongEl || game !== currentGame || !document.getElementById('detailPanel').classList.contains('open')) return;
+  if ((document.getElementById('detailName').textContent || '').replace(/^👤\s*/, '') !== name) return;
+  const student = (dashData[game] || []).find(s => s.name === name);
+  const html = student ? renderQuestionByQuestion(student) : '';
+  if (html) wrongEl.innerHTML = html;
 }
 
 // From a skill / heat-map list: open the student's window at the questions in `ids`, in the
@@ -10105,6 +10191,7 @@ function ifiForm(box, form) {
   if (!one) return null;
   const data = ifiPlain(one);
   if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // as on the math sites: each take = its list of questions
+  if (Array.isArray(takes)) data.versionPassages = takes.map(t => ifiPlain(t.passages || []));   // 🔢 12/8: each take's own passages (by item.p)
   return data;
 }
 // Listening FIAB (12/6): a set holds talks, not passages — a talk's title and words are the box's passage
@@ -10114,6 +10201,7 @@ function lfiForm(box, form) {
   if (!set) return null;
   const data = ifiPlain(lfiTalks(set));
   if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // each take = its list of questions
+  if (Array.isArray(takes)) data.versionPassages = takes.map(t => ifiPlain(lfiTalks(t).passages));   // 🔢 12/8: each take's own talks
   return data;
 }
 function reviewFormUrl(site, form) {
@@ -10361,6 +10449,69 @@ function missWordsOf(sess) {
   return out;
 }
 const elWords = f => (f.kind === 'grid' ? (f.el && f.el.text) : (f.el && (f.el.q || f.el.text))) || '';
+
+// ═══ ⏳ EVERY QUESTION + 🔢 THE VERSION (Marcos 12/8, on a Warm Up student's window and on 📍 Right Now: "i want to be able
+// to see the questions coming up as well" · "and i should know which version they are on" · "i want to see all the
+// questions here too") ═══
+// A part's questions in the form's order: parts (a table's rows apart, as the student window lists them) and boxes (a table
+// = one box, as 📍 Right Now draws them) — only when they are the try's whole list (the count is the try's total), so a
+// part that asks some of its bank, or one with no site file, shows nothing more than before
+function partListOf(game, total) {
+  const rep = SKILL_REPORTS[game];
+  if (!rep || !rep.bank || !rep.site) return null;
+  const parts = Object.keys(rep.bank).filter(id => id[0] === rep.form).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const boxes = [...new Set(parts.map(id => id.replace(ROW_ID, '')))];
+  const n = Number(total);
+  return n > 0 && (parts.length === n || boxes.length === n) ? { parts, boxes } : null;
+}
+// The ones not answered yet, in the order still to come: a student's order can start at any passage (the FIABs turn the
+// passages round by name), so the next ones follow the last one answered, round to the start
+function stillToCome(list, isAnswered, last) {
+  let at = -1;
+  list.forEach((id, i) => { if (last && (id === last || id.replace(ROW_ID, '') === last)) at = i; });
+  return [...list.slice(at + 1), ...list.slice(0, at + 1)].filter(id => !isAnswered(id));
+}
+// the part's site file once read (📍 Right Now and a student's window read it): itself, when it has 2 or more versions
+function versionsOf(game) {
+  const rep = SKILL_REPORTS[game];
+  const data = rep && rep.site ? reviewFormReady[reviewFormUrl(rep.site, rep.form)] : null;
+  return data && Array.isArray(data.versions) && data.versions.length > 1 ? data : null;
+}
+// "version 2" on a part with 2+ versions; '' on a part with one; a try whose log does not say → "version not saved"
+function versionWord(game, v) {
+  if (!versionsOf(game) && !(v > 1)) return '';
+  return v > 0 ? `version ${v}` : 'version not saved';
+}
+// A question as version v reads it, in the bank's shape "(skill) [passage] words": the skill from the bank (the same by
+// number in every version), the passage and the words from that version in the site's file. null for version 1 (the
+// bank's own words) or when the file is not here yet — then the bank's words, as before.
+function versionLabel(game, id, v) {
+  const rep = SKILL_REPORTS[game], data = versionsOf(game);
+  if (!rep || !data || !(v > 1) || v > data.versions.length) return null;
+  const list = data.versions[v - 1] || [];
+  const f = findReviewElement(list, id), words = f && plainText(elWords(f));
+  if (!words) return null;
+  const [, skill = ''] = /^\(([^)]+)\)/.exec(rep.bank[id] || '') || [];
+  const item = list.find(q => q.id === String(id).replace(/\.\w+$/, ''));
+  const ps = data.versionPassages && data.versionPassages[v - 1];
+  const title = ps && item && item.p != null && ps[item.p] ? plainText(ps[item.p].title || '').replace(/^from\s+/i, '') : '';
+  return `${skill ? `(${skill}) ` : ''}${title ? `[${title}] ` : ''}${words}`;
+}
+// What an unfinished try has answered: each part logged as answered ({ e:'answer', id, ok }) and each saved miss (a miss
+// counts as missed, as on a finished try) → id → 'ok' | 'miss'; the last one answered; the order they were answered in
+function tryAnswers(sess) {
+  const marks = new Map(), order = [];
+  let last = '';
+  eventsOf(sess).forEach(e => {
+    if (!e || e.e !== 'answer' || !e.id) return;
+    last = String(e.id);
+    if (!order.includes(last)) order.push(last);
+    if (e.ok) marks.set(last, 'ok'); else if (!marks.has(last)) marks.set(last, 'miss');
+  });
+  const missed = missedWithTables(sess && sess.wrongQuestions);
+  missed.forEach(id => marks.set(id, 'miss'));
+  return { marks, last, order, missed };
+}
 // the version a pick's student had: the try's log, else the version whose words match what the miss saved, else 1
 function versionOfPick(versions, id, p) {
   if (p.v > 0 && p.v <= versions.length) return p.v;
