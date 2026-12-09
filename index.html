@@ -9731,6 +9731,10 @@ function stepPill(w, student) {
 // passed → its best try · working → so far · a retry next → the try that was not enough
 function stepScoreText(w, game) {
   if (w.state === 'notstarted') return '—';
+  // 12/8 (Marcos, on a Warm Up student "1/14 so far": "shouldn't it read 1 of 5 with a percentage"): still working → right
+  // out of the questions answered, with its %, as 📍 Right Now and their window say ("1 of 5 so far · 20%")
+  const sf = w.state === 'working' ? soFarOfSession(w.last, Number(MAX_SCORES[game]) || Number(w.last && w.last.total) || 0) : null;
+  if (sf) return `${halfStr(sf.right)} of ${sf.answered} so far · ${sf.pct}%`;
   return stepFrac(w.state === 'passed' ? w.best : w.last, game) + (w.state === 'working' ? ' so far' : '');
 }
 function stepBestText(w, game) {
