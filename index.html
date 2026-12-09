@@ -9364,7 +9364,7 @@ function renderQuestionByQuestion(student) {
     const gapNote = gap > 0 && Number(sess.total) === parts.length
       ? `<div class="qx-note" style="margin-bottom:6px;">Saved score is ${sess.score}/${sess.total}: ${gap} question${gap > 1 ? 's were' : ' was'} asked again after they left and came back, and answered right the second time — the list shows their first answer.</div>` : '';
     return `<div class="qbq-attempt">
-      <div class="qbq-head">Attempt ${i + 1}${finished.length > 1 && i === finished.length - 1 ? ' (latest)' : ''}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''} · <b>${right} of ${parts.length} right</b>${when ? ` <span class="qbq-when">${formatSessionDate(when)}</span>` : ''}</div>${gapNote}
+      <div class="qbq-head">Attempt ${i + 1}${finished.length > 1 && i === finished.length - 1 ? ' (latest)' : ''}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''} · <b>${right} of ${parts.length} right · ${parts.length ? Math.round(right / parts.length * 100) : 0}%</b>${when ? ` <span class="qbq-when">${formatSessionDate(when)}</span>` : ''}</div>${gapNote}
       <div class="qbq-skills">${skillChips}</div>
       <details class="qbq-list" ${i === finished.length - 1 ? 'open' : ''}><summary>Every question (${right} ✅ · ${parts.length - right} ❌)</summary>${rows}</details>
     </div>`;
@@ -9401,11 +9401,16 @@ function qbqWorkingHtml(student, sess, parts, label, n) {
   const right = answered.filter(id => markOf(id) === 'ok').length, wrong = answered.length - right;
   const unlogged = Math.max(0, Math.round(Number(sess.score) || 0) - right);
   const evs = eventsOf(sess), lastEv = evs[evs.length - 1], on = lastEv && lastEv.e === 'on' ? lastEv : null;
+  // 12/9 (Marcos: "shouldn't this also say 5 out of 11 with a percentage"): right of the questions answered, with its %, the
+  // same numbers as 📍 Right Now and the part's table (soFarOfSession); a page with no answer log: its marked answers
+  const sf = soFarOfSession(sess, Number(MAX_SCORES[currentGame]) || Number(sess.total) || 0);
+  const soFar = sf ? `${halfStr(sf.right)} of ${sf.answered} right so far · ${sf.pct}%`
+    : answered.length ? `${right} of ${answered.length} right so far · ${Math.round(right / answered.length * 100)}%` : 'nothing answered yet';
   const at = sessionDate(sess);
   const rows = [...answered.map(id => qbqRowHtml(student, id, markOf(id), { label: label(id, v), picks, missed, v, said })),
     ...coming.map(id => qbqRowHtml(student, id, 'next', { label: label(id, v), v }))].join('');
   return `<div class="qbq-now">
-      <div class="qbq-head">🔄 <b>Not finished</b> · Attempt ${n}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''}${on && on.q ? ` · on ${escHtml(String(on.q))} of ${escHtml(String(on.of || ''))}` : ''} · <b>${right} right · ${wrong} missed · ${coming.length} not answered yet</b>${at ? ` <span class="qbq-when">last saved ${formatSessionDate(at)}</span>` : ''}</div>
+      <div class="qbq-head">🔄 <b>Not finished</b> · Attempt ${n}${vWord ? ` · <b class="qbq-version">${escHtml(vWord)}</b>` : ''}${on && on.q ? ` · on ${escHtml(String(on.q))} of ${escHtml(String(on.of || ''))}` : ''} · <b>${soFar}</b> · <b>${coming.length} not answered yet</b>${at ? ` <span class="qbq-when">last saved ${formatSessionDate(at)}</span>` : ''}</div>
       ${unlogged ? `<div class="qx-note" style="margin-bottom:6px;">${unlogged} more answered right before the page was reloaded — which one${unlogged > 1 ? 's' : ''} wasn't saved, so ${unlogged > 1 ? 'they show' : 'it shows'} with ⏳.</div>` : ''}
       <details class="qbq-list" open><summary>Every question (${right} ✅ · ${wrong} ❌ · ${coming.length} ⏳ not answered yet)</summary>${rows}</details>
     </div>`;
@@ -9778,6 +9783,9 @@ function stepScoreText(w, game) {
   // out of the questions answered, with its %, as 📍 Right Now and their window say ("1 of 5 so far · 20%")
   const sf = w.state === 'working' ? soFarOfSession(w.last, Number(MAX_SCORES[game]) || Number(w.last && w.last.total) || 0) : null;
   if (sf) return `${halfStr(sf.right)} of ${sf.answered} so far · ${sf.pct}%`;
+  // 12/9: on the first question with nothing answered (its log has no answer yet) — said, as their window says it
+  const ev = w.state === 'working' ? eventsOf(w.last) : [], at = ev[ev.length - 1];
+  if (at && at.e === 'on' && Number(at.q) === 1 && !ev.some(e => e && e.e === 'answer') && !(Number(w.last.score) > 0)) return 'nothing answered yet';
   return stepFrac(w.state === 'passed' ? w.best : w.last, game) + (w.state === 'working' ? ' so far' : '');
 }
 function stepBestText(w, game) {
