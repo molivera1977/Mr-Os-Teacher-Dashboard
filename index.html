@@ -4962,6 +4962,7 @@ function oweParts(b, ctx) {
   if (b.facts) return [{ key: FACT_ASSIGN_GAME, label: '📌 Assigned fact practice', games: [], facts: true, done: name => !factAssignItemsOf(name).some(a => !a.done) }];
   if (b.mult) return [{ key: MULT_ASSIGN_GAME, label: '📌 Assigned multi-digit multiplication', games: [], mult: true, done: name => !multItemsOf(name).some(a => !a.done) }];
   if (b.div) return [{ key: DIV_ASSIGN_GAME, label: '📌 Assigned multi-digit division', games: [], div: true, done: name => !divItemsOf(name).some(a => !a.done) }];
+  if (b.arena) return [{ key: OWE_ARENA_GAME, label: '🏟️ IXL Arena (from the IXL Finish List)', games: [], arena: true, done: name => !oweArenaOwed(name).length }];
   if (b.gk) return [{ key: GK_ASSIGN_GAME, label: '📌 Assigned GK quizzes', games: [], gk: true, done: name => !gkAssignItemsOf(name).some(a => !a.done) }];
   const short = g => formShortLabel(b.label, g);
   const unit = UNIT_GATES.find(u => b.members.includes(u.practiceA));
@@ -4994,7 +4995,7 @@ function oweParts(b, ctx) {
 // student has passed every step — Inference Practice all 8 activities at all 6 levels (the merry-go-round), R.A.D. Practice all
 // 8 activities, Parts of Speech HQ all 5 parts × Learn · Practice · Review. ☑️ What counts can still leave a part off.
 const OWE_UNTIL_DONE = new Set(['inference-practice', 'rad-practice', 'parts-of-speech']);
-const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || p.games.some(g => ctx.given.has(g));
+const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || !!p.arena || p.games.some(g => ctx.given.has(g));
 const oweOn     = (p, ctx) => p.win !== false && oweGiven(p, ctx);   // counts by itself (inside the time, a classmate finished it)
 const oweCounts = (p, ctx) => (!!ctx.add && ctx.add.has(p.key)) || (oweOn(p, ctx) && !ctx.skip.has(p.key));
 
@@ -5015,6 +5016,41 @@ function oweFacts(p, name, ctx) {
 // 🌟 GK QUIZZES (11/16, with 📌 Assign a Quiz): like the fact assignments — every one a student has not finished the way
 // Mr. O asked (the Assign box's own reading, gkAssignItemsOf), however long ago; a removed one is gone. Second in each row.
 const OWE_GK_BLOCK = { fam: null, game: null, view: 'gk', gk: true, members: [], label: '🌟 GK Quizzes (📌 assigned)' };
+
+// 🏟️ IXL ARENA (12/9, Marcos: "Can we include needing a trip to the Arena from IXL on the To-Do List" → "At school only" →
+// "They should show the exact same things"): the IXL Progress Tracker's Finish List, sent by Claude after each IXL update
+// (node ixl.js arena-send) as one row per student on the hidden ixl-arena tab: Form = "math=<state>|ela=<state>|as-of=<date>",
+// Score = when. A state: start (no level yet) · range (IXL is still narrowing it) · update (a level IXL says is not up to date)
+// · done. A subject not done is owed — on Who Owes What and, the same block, on the kids' To-Do lists. Never a level.
+const OWE_ARENA_GAME = 'ixl-arena';
+HIDDEN_GAMES.add(OWE_ARENA_GAME);
+HOME_SKIP.add(OWE_ARENA_GAME);
+const OWE_ARENA_STATES = ['start', 'range', 'update', 'done'];
+const OWE_ARENA_BLOCK = { fam: null, game: null, arena: true, members: [], label: '🏟️ IXL Arena' };
+function oweArenaOf(name) {
+  let newest = null;
+  (dashData[OWE_ARENA_GAME] || []).filter(st => st.name === name).forEach(st => (st.sessions || []).forEach(s => {
+    const at = Number(s.score) || 0;
+    if (!newest || at > newest.at) newest = { at, form: String(s.form || '') };
+  }));
+  if (!newest) return null;
+  const get = k => { const m = new RegExp(`(?:^|[|])${k}=([a-z0-9-]+)`).exec(newest.form); return m ? m[1] : ''; };
+  const math = get('math'), ela = get('ela');
+  return OWE_ARENA_STATES.includes(math) && OWE_ARENA_STATES.includes(ela) ? { math, ela, asOf: get('as-of') } : null;
+}
+// the subjects still owed, in order: [['math', state], ['ela', state]]
+function oweArenaOwed(name) {
+  const a = oweArenaOf(name);
+  return a ? [['math', a.math], ['ela', a.ela]].filter(([, st]) => st !== 'done') : [];
+}
+const OWE_ARENA_SUBJECT = { math: 'Math', ela: 'Language Arts' };
+const oweArenaState = owed => { const st = owed.map(([, s]) => s); return st.includes('range') ? 'working' : st.includes('start') ? 'none' : 'next'; };
+function oweArena(p, name, ctx) {
+  if (!oweCounts(p, ctx)) return null;
+  const owed = oweArenaOwed(name);
+  if (!owed.length) return null;
+  return { detail: owed.map(([k]) => OWE_ARENA_SUBJECT[k]).join(', '), state: oweArenaState(owed) };
+}
 function oweGk(p, name, ctx) {
   if (!oweCounts(p, ctx)) return null;
   const open = gkAssignItemsOf(name).filter(a => !a.done);
@@ -5109,6 +5145,7 @@ function oweOf(b, name, ctx) {
   if (parts[0].gk) return oweGk(parts[0], name, ctx);
   if (parts[0].mult) return oweMult(parts[0], name, ctx);   // ✖️ mult.js
   if (parts[0].div) return oweDiv(parts[0], name, ctx);     // ➗ div.js
+  if (parts[0].arena) return oweArena(parts[0], name, ctx); // 🏟️ the IXL Arena
   if (parts[0].unit) return oweUnit(parts, ctx, name);
   if (!b.fam) return oweSingle(parts[0], name, ctx);
   if (parts[0].leveled) return oweLeveled(parts, name, ctx);   // 12/9: every level, in the merry-go-round's order
@@ -5220,21 +5257,28 @@ function oweCtx(blocks) {
   return ctx;
 }
 
+// Who Owes What's cards, in its order — the To-Do lists (todo.js) use these very blocks and this very rule (12/9: "They
+// should show the exact same things"): the 📌 assignments, every card, then the 🏟️ IXL Arena
+function oweBlocksNow() {
+  return [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks(), OWE_ARENA_BLOCK];
+}
+const oweListed = (blocks, ctx) => blocks.filter(b => b.inWindow !== false || ctx.partsOf(b).some(p => oweCounts(p, ctx)));   // inside the time, or a part added
 function renderOwed() {
   const el = document.getElementById('oweList');
   if (!el) return;
   const sel = document.getElementById('oweDays');
   if (sel) sel.value = String(oweDays);
-  const blocks = [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks()];
+  const blocks = oweBlocksNow();
   if (factAssignRows === null && !factAssignLoading && !factAssignError) loadFactAssignments();   // 📌 rows: read once, then each refresh
   if (gkAssignRows === null && !gkAssignLoading && !gkAssignError) loadGkAssignments();
   if (MULT_ON() && multAssignRows === null && !multAssignLoading && !multAssignError) loadMultAssignments();
   if (DIV_ON() && divAssignRows === null && !divAssignLoading && !divAssignError) loadDivAssignments();
   const ctx = oweCtx(blocks);
-  const listed = blocks.filter(b => b.inWindow !== false || ctx.partsOf(b).some(p => oweCounts(p, ctx)));   // inside the time, or a part added
+  const listed = oweListed(blocks, ctx);
   const rows = STUDENT_ROSTER.map(name => ({ name, owed: listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o) }));
   const owing = rows.filter(r => r.owed.length).length;
-  const chip = ({ b, o }) => `<button type="button" class="owe-chip owe-${o.state}" ${b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="Open ${escHtml(b.label)}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
+  const arenaTip = name => { const a = oweArenaOf(name); return `From the IXL Finish List${a && a.asOf ? ` (IXL update of ${a.asOf})` : ''} — the student's To-Do list says "Go to the Arena"`; };
+  const chip = ({ b, o }, name) => `<button type="button" class="owe-chip owe-${o.state}" ${b.arena ? 'data-arena="1"' : b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="${b.arena ? escHtml(arenaTip(name)) : `Open ${escHtml(b.label)}`}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
   el.innerHTML =
     `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${listed.map(b => escHtml(b.label)).join(' · ')}` +
     `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}${DIV_ON() && divAssignError ? ' · ⚠️ the 📌 multi-digit division could not be read' : ''}</div>` +
@@ -5242,11 +5286,12 @@ function renderOwed() {
     owePickHtml(blocks, listed, ctx) +
     rows.map(r => `<div class="owe-row"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
       `<span class="owe-count">${r.owed.length ? `${r.owed.length} owed` : ''}</span>` +
-      `<div class="owe-chips">${r.owed.length ? r.owed.map(chip).join('') : '<span class="owe-done">✅ caught up</span>'}</div></div>`).join('');
+      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => chip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}</div></div>`).join('');
 }
 
 document.addEventListener('click', e => {
   const c = e.target.closest('#oweList .owe-chip');
+  if (c && c.dataset.arena) return;   // 🏟️ the IXL Arena: nothing on the dashboard to open
   if (c && c.dataset.view) { toggleView(c.dataset.view); return; }
   if (c && c.dataset.fam) { toggleView('assignment'); familyChooserOpen = c.dataset.fam; renderAssignment(); return; }
   if (c && c.dataset.game) { familyChooserOpen = null; currentGame = c.dataset.game; toggleView('assignment'); return; }
@@ -12476,6 +12521,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo6"></script>
+<script src="todo.js?v=todo7"></script>
 </body>
 </html>
