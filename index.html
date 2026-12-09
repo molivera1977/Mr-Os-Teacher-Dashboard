@@ -506,6 +506,21 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .owe-working{border-color:#d4a017;background:rgba(212,160,23,.14);}
 .owe-none{border-style:dashed;}
 .owe-done{font-size:.8rem;font-weight:800;color:var(--green);}
+.owe-chip-wrap{display:inline-flex;align-items:stretch;}
+.owe-chip-wrap .owe-chip{border-top-right-radius:0;border-bottom-right-radius:0;}
+.owe-x{font:inherit;font-size:.72rem;font-weight:800;border:1.5px solid var(--border);border-left:none;border-radius:0 10px 10px 0;background:var(--surface2);color:var(--muted);padding:0 7px;cursor:pointer;}
+.owe-x:hover{color:#c0392b;border-color:#c0392b;background:rgba(192,57,43,.08);}
+.owe-off{opacity:.62;text-decoration:none;cursor:default;border-style:dotted;}
+.todo-order-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.todo-order-row{display:grid;grid-template-columns:28px 1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);}
+.todo-order-num{font-weight:800;color:var(--muted);text-align:center;}
+.todo-order-name{font-size:.8rem;font-weight:800;color:var(--text);}
+.todo-order-name small{display:block;font-weight:600;color:var(--muted);font-size:.72rem;}
+.todo-order-btn,.todo-order-reset{font:inherit;font-size:.74rem;font-weight:800;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:8px;padding:3px 8px;cursor:pointer;white-space:nowrap;}
+.todo-order-btn:disabled,.todo-order-reset:disabled{border-color:var(--border);color:var(--muted);cursor:default;}
+.todo-order-reset{margin-top:10px;}
+#todoOrderStatus{font-weight:700;color:var(--muted);margin-left:6px;}
+.owe-back{font:inherit;font-size:.72rem;font-weight:800;border:none;background:none;color:var(--accent);cursor:pointer;text-decoration:underline;padding:0 0 0 4px;}
 @media (max-width:700px){.owe-row{grid-template-columns:1fr;}}
 .owe-pick{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:0 0 10px;}
 .owe-pick summary{cursor:pointer;font-size:.82rem;font-weight:800;color:var(--text);}
@@ -5166,6 +5181,66 @@ function oweOf(b, name, ctx) {
 const OWE_SKIP_GAME = 'owe-skip';
 const OWE_SKIP_MAX  = 1e15;   // the score is the time (ms): the sheet caps a score at maxScore
 HIDDEN_GAMES.add(OWE_SKIP_GAME);
+// ✕ TAKE IT OFF ONE STUDENT'S LIST (12/9, Marcos: "i should be able to x out an item from their individual list when finished, like
+// ixl arena"): a ✕ on a chip hides that one item for that one student — on Who Owes What and on their To-Do list (todo.js uses
+// oweCleared too). It hides exactly what the chip said: when something new is owed there (the next step, a new IXL update), it
+// comes back. ↶ Put back undoes it. Saved like ☑️ What counts: a row per change on the hidden owe-clear tab, name =
+// "<student>|<card>", form = "clear|<what the chip said>" or "back", score = when; the newest row per name wins.
+const OWE_CLEAR_GAME = 'owe-clear';
+HIDDEN_GAMES.add(OWE_CLEAR_GAME);
+HOME_SKIP.add(OWE_CLEAR_GAME);
+const oweClearLocal = new Map();   // "<student>|<card>" → { form, at } changed on this page (the newest wins)
+const oweCardKey = b => (b.arena ? 'arena' : b.facts ? 'facts' : b.mult ? 'mult' : b.div ? 'div' : b.gk ? 'gk' : b.fam ? `set:${b.fam}` : b.game);
+// what the chip said; the Arena's also carries its IXL update, so a new update that still owes it brings it back
+const oweClearPrint = (b, name, o) => o.detail + (b.arena ? ` @${(oweArenaOf(name) || {}).asOf || ''}` : '');
+function oweClears() {
+  const newest = new Map();
+  (dashData[OWE_CLEAR_GAME] || []).forEach(st => (st.sessions || []).forEach(s => {
+    const at = Number(s.score) || 0, cur = newest.get(st.name);
+    if (!cur || at > cur.at) newest.set(st.name, { form: String(s.form || ''), at });
+  }));
+  oweClearLocal.forEach((v, k) => { const cur = newest.get(k); if (!cur || v.at >= cur.at) newest.set(k, v); });
+  return newest;
+}
+// o = oweOf(b, name, ctx): is this very item taken off this student's list?
+function oweCleared(b, name, o, clears = oweClears()) {
+  const c = o && clears.get(`${name}|${oweCardKey(b)}`);
+  return !!c && c.form === `clear|${oweClearPrint(b, name, o)}`;
+}
+async function postOweClearRows(rows) {
+  await Promise.all(rows.map(r => fetch(SHEET_URL, {
+    method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'submit', game: OWE_CLEAR_GAME, sessionId: r.sessionId, name: r.name, form: r.form,
+      score: r.score, maxScore: OWE_SKIP_MAX, correct: 0, total: 0, percent: 0, done: true, tabSwitches: 0, wrongQuestions: '' })
+  }).catch(() => {})));
+}
+async function loadOweClearRows() {
+  try {
+    const rows = await (await fetch(`${SHEET_URL}?action=leaderboard&game=${OWE_CLEAR_GAME}`, { cache: 'no-store' })).json();
+    return Array.isArray(rows) ? rows : null;
+  } catch (e) { return null; }
+}
+let oweXRefs = [];   // the ✕ / ↶ buttons of the last render: index → { name, b, print }
+async function setOweClear(name, b, print, form) {
+  const at = Date.now(), key = `${name}|${oweCardKey(b)}`;
+  oweClearLocal.set(key, { form, at });
+  oweSaveMsg = '⏳ Saving…';
+  renderOwed();
+  const row = { name: key, sessionId: `OC-${at}`, form, score: at };
+  const status = { set textContent(t) { oweSaveMsg = t; const s = document.getElementById('oweSaveStatus'); if (s) s.textContent = t; } };
+  const read = await sendUntilSaved([row], postOweClearRows, loadOweClearRows, oweSkipLanded, status);
+  const saved = read !== null && oweSkipLanded(read, [row]).length > 0;
+  if (!saved && (oweClearLocal.get(key) || {}).at === at) oweClearLocal.delete(key);   // put it back the way it was
+  oweSaveMsg = saved ? '✅ Saved to your sheet' : '⚠️ Not saved — check the connection, then try again';
+  renderOwed();
+}
+document.addEventListener('click', e => {
+  const x = e.target.closest('#oweList .owe-x, #oweList .owe-back');
+  if (!x) return;
+  const ref = oweXRefs[Number(x.dataset.ref)];
+  if (ref) setOweClear(ref.name, ref.b, ref.print, x.classList.contains('owe-x') ? `clear|${ref.print}` : 'back');
+});
+
 const oweSkipLocal = new Map();   // part → { form, at } changed on this page (kept until the page reloads; the newest wins)
 let owePickOpen = false, oweSaveMsg = '';
 // part → its newest choice { form, at }: 'skip' = left off · 'add' = added (12/8) · 'count' = its own way
@@ -5275,18 +5350,31 @@ function renderOwed() {
   if (DIV_ON() && divAssignRows === null && !divAssignLoading && !divAssignError) loadDivAssignments();
   const ctx = oweCtx(blocks);
   const listed = oweListed(blocks, ctx);
-  const rows = STUDENT_ROSTER.map(name => ({ name, owed: listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o) }));
+  // each student's chips in the order of their To-Do list (12/9: "the same order"): Mr. O's saved order (todo.js todoSorted)
+  const inOrder = owed => (typeof todoSorted === 'function' ? todoSorted(owed, x => todoSiteOf(x.b)) : owed);
+  const clears = oweClears();
+  oweXRefs = [];
+  const rows = STUDENT_ROSTER.map(name => {
+    const all = inOrder(listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o));
+    return { name, owed: all.filter(x => !oweCleared(x.b, name, x.o, clears)), off: all.filter(x => oweCleared(x.b, name, x.o, clears)) };
+  });
   const owing = rows.filter(r => r.owed.length).length;
   const arenaTip = name => { const a = oweArenaOf(name); return `From the IXL Finish List${a && a.asOf ? ` (IXL update of ${a.asOf})` : ''} — the student's To-Do list says "Go to the Arena"`; };
-  const chip = ({ b, o }, name) => `<button type="button" class="owe-chip owe-${o.state}" ${b.arena ? 'data-arena="1"' : b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="${b.arena ? escHtml(arenaTip(name)) : `Open ${escHtml(b.label)}`}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
+  const siteAttr = b => (typeof todoSiteOf === 'function' ? ` data-site="${escHtml(todoSiteOf(b))}"` : '');   // the To-Do list's site key
+  const first = name => (name.includes(',') ? name.split(',')[1].trim() : name);
+  const ref = (x, name) => { oweXRefs.push({ name, b: x.b, print: oweClearPrint(x.b, name, x.o) }); return oweXRefs.length - 1; };
+  // a chip and its ✕ ("finished: take it off <name>'s list"); one taken off: faded, with ↶ Put back
+  const xChip = (x, name) => `<span class="owe-chip-wrap">${chip(x, name)}<button type="button" class="owe-x" data-ref="${ref(x, name)}" title="Finished — take it off ${escHtml(first(name))}'s list" aria-label="Take ${escHtml(x.b.label)} off ${escHtml(first(name))}'s list">✕</button></span>`;
+  const offChip = (x, name) => `<span class="owe-chip owe-off" title="You took this off ${escHtml(first(name))}'s list">✓ ${escHtml(x.b.label)} · taken off <button type="button" class="owe-back" data-ref="${ref(x, name)}">↶ Put back</button></span>`;
+  const chip = ({ b, o }, name) => `<button type="button" class="owe-chip owe-${o.state}"${siteAttr(b)} ${b.arena ? 'data-arena="1"' : b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="${b.arena ? escHtml(arenaTip(name)) : `Open ${escHtml(b.label)}`}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
   el.innerHTML =
     `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${listed.map(b => escHtml(b.label)).join(' · ')}` +
     `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}${DIV_ON() && divAssignError ? ' · ⚠️ the 📌 multi-digit division could not be read' : ''}</div>` +
     `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span></div>` +
-    owePickHtml(blocks, listed, ctx) +
+    owePickHtml(blocks, listed, ctx) + (typeof todoOrderPanelHtml === 'function' ? todoOrderPanelHtml() : '') +
     rows.map(r => `<div class="owe-row"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
       `<span class="owe-count">${r.owed.length ? `${r.owed.length} owed` : ''}</span>` +
-      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => chip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}</div></div>`).join('');
+      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => xChip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}${r.off.map(x => offChip(x, r.name)).join('')}</div></div>`).join('');
 }
 
 document.addEventListener('click', e => {
@@ -12521,6 +12609,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo7"></script>
+<script src="todo.js?v=todo9"></script>
 </body>
 </html>

@@ -168,12 +168,12 @@ function todoCtx(blocks) {
 }
 // Every student's list: [{ site, mine, lines, state, note }], one item per site (two blocks on one site share an item)
 function todoLists() {
-  const all = todoBlocks(), ctx = todoCtx(all), blocks = oweListed(all, ctx), out = new Map();
+  const all = todoBlocks(), ctx = todoCtx(all), blocks = oweListed(all, ctx), clears = oweClears(), out = new Map();
   STUDENT_ROSTER.forEach(name => {
     const items = [];
     blocks.forEach(b => {
       const o = oweOf(b, name, ctx);
-      if (!o) return;
+      if (!o || oweCleared(b, name, o, clears)) return;   // 12/9: ✕ on Who Owes What took it off this student's list
       const w = todoWords(b, o, name, ctx), site = todoSiteOf(b), same = items.find(it => it.site === site);
       const lines = w.lines.filter(Boolean);
       if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.div || b.gk || b.arena); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
@@ -205,7 +205,104 @@ async function todoPost(rows) {
       correct: 0, total: 0, percent: 0, done: false, tabSwitches: 0, wrongQuestions: r.wrongQuestions })
   }).catch(() => {})));
 }
+// ⬆️⬇️ Mr. O's order: the ~order row My To-Do List's Teacher screen saves on this same tab (a list of site keys). The kids' site
+// sorts every list by it; Who Owes What sorts each student's chips by it too (12/9, Marcos: "the order on my work owed for each
+// kid should be the same order on their my to do lists"). The same rule as the site's js/list.js cleanOrder + sortItems:
+// the sites he placed first, in his order; the rest after, in the dashboard's order. Read with the tab (every minute).
+let todoOrder = null, todoOrderKey = 'null';
+function todoOrderFrom(rows) {
+  const row = (rows || []).find(r => r && r.name === '~order');
+  let data = row ? row.wrongQuestions : null;
+  if (typeof data === 'string') { if (!data.trim()) return null; try { data = JSON.parse(data); } catch (e) { return null; } }
+  if (!Array.isArray(data)) return null;
+  const seen = new Set();
+  const keys = data.map(k => (typeof k === 'string' ? k.trim().slice(0, 60) : '')).filter(k => k && !seen.has(k) && seen.add(k));
+  return keys.length ? keys.slice(0, 80) : null;
+}
+function todoNoteOrder(rows) {
+  if (todoOrderBusy()) return;   // a move made on this page is still being saved: the sheet catches up first
+  const order = todoOrderFrom(rows), key = JSON.stringify(order);
+  if (key === todoOrderKey) return;
+  todoOrder = order; todoOrderKey = key;
+  if (Object.keys(dashData).length && typeof renderOwed === 'function') renderOwed();   // Who Owes What in the new order
+}
+// a new array in Mr. O's order; siteOf(x) = x's site key
+function todoSorted(list, siteOf) {
+  if (!todoOrder || !todoOrder.length) return list.slice();
+  const at = x => { const i = todoOrder.indexOf(siteOf(x)); return i < 0 ? todoOrder.length : i; };
+  return list.map((x, i) => ({ x, i })).sort((a, b) => at(a.x) - at(b.x) || a.i - b.i).map(o => o.x);
+}
+// ⬆️⬇️ THE ORDER PANEL on Who Owes What (12/9, Marcos: "can i change the order from my who owes pages too?"): the same rows, moves
+// and saved row as My To-Do List's Teacher screen (its js/order-editor.js + js/list.js saveOrder): one row per site on a list now,
+// Up / Down / To the top, saved a moment after the last click, "Back to the dashboard's order". A move on either page is the order.
+const TODO_ORDER_SAVE_MS = 700;
+let todoOrderOpen = false, todoOrderMsg = '', todoOrderTimer = null, todoOrderSaving = 0, todoOrderInFlight = 0;
+const todoOrderBusy = () => !!todoOrderTimer || todoOrderInFlight > 0;
+function todoOrderRows() {
+  const pos = {}, counts = {}, mine = {};
+  let lists = new Map();
+  try { lists = todoLists(); } catch (e) { /* the lists could not be worked out: no rows */ }
+  lists.forEach(items => items.forEach((it, i) => { counts[it.site] = (counts[it.site] || 0) + 1; pos[it.site] = (pos[it.site] || 0) + i; if (it.mine) mine[it.site] = true; }));
+  const onLists = Object.keys(counts).sort((a, b) => pos[a] / counts[a] - pos[b] / counts[b] || counts[b] - counts[a] || a.localeCompare(b));
+  return { shown: todoSorted(onLists, k => k), counts, mine };
+}
+function todoOrderPanelHtml() {
+  const { shown, counts, mine } = todoOrderRows(), saved = todoOrder;
+  const labelOf = {};
+  oweBlocksNow().forEach(b => { const k = todoSiteOf(b); if (!labelOf[k]) labelOf[k] = b.label; });
+  const btn = (k, how, text, off) => `<button type="button" class="todo-order-btn" data-tmove="${how}" data-site="${escHtml(k)}"${off ? ' disabled' : ''}>${text}</button>`;
+  const row = (k, i) => `<li class="todo-order-row" data-site="${escHtml(k)}"><span class="todo-order-num">${i + 1}</span><span class="todo-order-name">${escHtml(labelOf[k] || k)}` +
+    `<small>On ${counts[k]} ${counts[k] === 1 ? "student's list" : "students' lists"}${mine[k] ? ' · 📌 your assignments' : ''}${saved && !saved.includes(k) ? ' · 🆕 new — move it where you want it' : ''}</small></span>` +
+    btn(k, 'up', '⬆️ Up', i === 0) + btn(k, 'down', '⬇️ Down', i === shown.length - 1) + btn(k, 'top', '⏫ To the top', i === 0) + '</li>';
+  return `<details class="owe-pick todo-order" id="todoOrderPanel"${todoOrderOpen ? ' open' : ''}><summary>⬆️⬇️ Order — the same on Who Owes What and every student's To-Do list (saved to your sheet)` +
+    `${saved ? '' : " · the dashboard's order"} <span id="todoOrderStatus">${escHtml(todoOrderMsg)}</span></summary>` +
+    (shown.length ? `<ol class="todo-order-list">${shown.map(row).join('')}</ol>` : '<p class="owe-pick-n">Nothing is on a list right now.</p>') +
+    `<button type="button" class="todo-order-reset" id="todoOrderReset"${saved ? '' : ' disabled'}>↩ Back to the dashboard's order</button></details>`;
+}
+function todoOrderSay(t) { todoOrderMsg = t; const el = document.getElementById('todoOrderStatus'); if (el) el.textContent = t; }
+async function todoOrderSave(order) {
+  const mineNow = ++todoOrderSaving, at = Date.now();
+  todoOrderInFlight++;
+  todoOrderSay('⏳ Saving…');
+  const row = { name: '~order', sessionId: 'TD-ORDER', score: at, wrongQuestions: order ? JSON.stringify(order) : '' };
+  const post = rows => Promise.all(rows.map(r => fetch(SHEET_URL, {
+    method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'submit', game: TODO_GAME, sessionId: r.sessionId, name: r.name, form: 'order', score: r.score, maxScore: TODO_MAX,
+      correct: 0, total: 0, percent: 0, done: false, tabSwitches: 0, wrongQuestions: r.wrongQuestions })
+  }).catch(() => {})));
+  const landed = (rows, sent) => sent.filter(x => (rows || []).some(r => r.name === x.name && Number(r.score) >= x.score));
+  const status = { set textContent(t) { if (mineNow === todoOrderSaving) todoOrderSay(t); } };
+  let read = null;
+  try { read = await sendUntilSaved([row], post, todoRead, landed, status); } finally { todoOrderInFlight--; }
+  if (mineNow !== todoOrderSaving) return;   // a later move is being saved: its word is the last
+  const ok = read !== null && landed(read, [row]).length > 0;
+  todoOrderSay(ok ? "✅ Saved. Who Owes What and every student's To-Do list use this order." : '⚠️ Not saved. Check the connection. Then move a site again.');
+  if (read) todoNoteOrder(read);
+}
+function todoOrderSet(order) {   // shown on this page at once; saved a moment after the last click
+  todoOrder = order && order.length ? order : null; todoOrderKey = JSON.stringify(todoOrder);
+  clearTimeout(todoOrderTimer);
+  todoOrderTimer = setTimeout(() => { todoOrderTimer = null; todoOrderSave(todoOrder); }, TODO_ORDER_SAVE_MS);
+  todoOrderSay('⏳ Saving…');
+  renderOwed();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#todoOrderPanel [data-tmove]');
+  if (b) {
+    const { shown } = todoOrderRows(), k = b.dataset.site, i = shown.indexOf(k);
+    if (i < 0) return;
+    const to = b.dataset.tmove === 'top' ? 0 : b.dataset.tmove === 'up' ? i - 1 : i + 1;
+    if (to < 0 || to >= shown.length) return;
+    const next = shown.slice(); next.splice(i, 1); next.splice(to, 0, k);
+    todoOrderSet(next.concat((todoOrder || []).filter(x => !next.includes(x))));   // a site on no list now keeps its place at the end
+    return;
+  }
+  if (e.target.closest('#todoOrderReset')) todoOrderSet(null);
+});
+document.addEventListener('toggle', e => { if (e.target.id === 'todoOrderPanel') todoOrderOpen = e.target.open; }, true);
+
 function todoOnTabFrom(rows) {
+  todoNoteOrder(rows);
   const m = new Map();
   todoScore = new Map();
   (rows || []).forEach(r => {
@@ -285,3 +382,4 @@ async function todoSync() {
   }
 }
 setInterval(todoSync, TODO_TICK_MS);
+todoRead().then(rows => { if (rows) todoNoteOrder(rows); });   // Mr. O's order right away, not at the first send
