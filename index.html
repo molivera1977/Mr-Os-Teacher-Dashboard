@@ -9021,7 +9021,8 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         const own = x.misses.filter(m => m.id === id || m.id.startsWith(id + '.'));
         return cfg.facts ? own.slice(-1) : own;
       };
-      const rightOf = (id, m) => m.right || (x.rightAnswer && x.rightAnswer[id]) || (cfg.answerOf ? String(cfg.answerOf(id, x.game) || '') : '');
+      const rightOf = (id, m) => m.right || (x.rightAnswer && x.rightAnswer[id]) || (cfg.answerOf ? String(cfg.answerOf(id, x.game) || '') : '')
+        || fileAnswerOf(x.game, m && m.id ? m.id : id, x.v);   // ✓ 12/8: the part's own file, in their version
       const qOf = id => (qText(id) !== id && qText(id) !== boxName(id) ? qText(id) : '');   // words beyond the box's own name
       // one saved miss: "Row 2: " (a table's row) + its words · ✗ what they picked · ✓ the right answer
       // (the 4th-grade SBAC reviews, cfg.questions: the question as it reads NOW — their wording changed after October's tries)
@@ -9043,7 +9044,9 @@ function renderRightNow(data, at = LIVE_AT_ASSIGNMENT) {
         const lines = own.length
           ? own.map(e => `${labelOf(openId, e) ? `<div class="lb-q">${escHtml(labelOf(openId, e))}</div>` : ''}${pickRight(openId, e) ? `<div>${pickRight(openId, e)}</div>` : ''}`).join('')
           : (qOf(openId) ? `<div class="lb-q">${escHtml(qOf(openId))}</div>` : '')
-            + (m !== 'miss' && x.rightAnswer && x.rightAnswer[openId] ? `<div><span class="lb-right">✓ ${pickWord} ${escHtml(x.rightAnswer[openId])}</span></div>` : '');
+            + (m !== 'miss' && x.rightAnswer && x.rightAnswer[openId] ? `<div><span class="lb-right">✓ ${pickWord} ${escHtml(x.rightAnswer[openId])}</span></div>`
+              // ✓ 12/8 ("i want the right answers as well"): a ✓ box or one not answered yet — the right answer, from the file
+              : m !== 'miss' && fileAnswerOf(x.game, openId, x.v) ? `<div><span class="lb-right">✓ right answer: ${escHtml(fileAnswerOf(x.game, openId, x.v))}</span></div>` : '');
         const note = x.worked.has(openId) ? `<div class="lb-note">Worked out from the score: the ${escHtml(String(x.step || '').split(' · ').pop() || 'part')} asks its questions in order, and ${escHtml(boxName(openId))} was not missed.</div>`
           : m === 'miss' && !own.some(e => e.pick) ? '<div class="lb-note">What they picked was not saved.</div>' : '';
         const rep = SKILL_REPORTS[x.game];
@@ -9331,12 +9334,13 @@ function renderQuestionByQuestion(student) {
 function qbqRowHtml(student, id, mark, { label: L, picks = {}, missed = new Set(), v = 0, said = {} }) {
   const miss = mark === 'miss', pick = miss && picks[id] != null ? picks[id] : null;
   const words = miss && v > 1 && !L.own && said[id] ? said[id] : L.text;   // a version 2 miss's own words when the file is not here
+  const right = miss ? fileAnswerOf(currentGame, id, v) : '';   // ✓ 12/8: a miss says the right answer too
   return `<div class="qbq-row ${mark}" title="Click to see the answer choices"
         data-qid="${escHtml(id)}" data-name="${escHtml(student.name)}" data-pick="${pick != null ? escHtml(pick) : ''}"
         data-missed="${miss ? '1' : ''}" data-v="${v}" data-said="${escHtml(said[id] || '')}" data-rows="${escHtml(rowsMissedOf(missed, id).join(' '))}" onclick="toggleQbqChoices(this)">
         <span class="qbq-mark">${mark === 'ok' ? '✅' : miss ? '❌' : '⏳'}</span>
         <span class="qbq-id">${escHtml(id)}</span>
-        <span class="qbq-text">${L.passage ? `<span class="qbq-passage">${escHtml(L.passage)} · </span>` : ''}${escHtml(words)}${pick != null ? ` <span class="qbq-pick">— picked: ${escHtml(pick)}</span>` : ''}</span>
+        <span class="qbq-text">${L.passage ? `<span class="qbq-passage">${escHtml(L.passage)} · </span>` : ''}${escHtml(words)}${pick != null ? ` <span class="qbq-pick">— picked: ${escHtml(pick)}</span>` : ''}${right ? ` <span class="qbq-answer">· ✓ right: ${escHtml(right)}</span>` : ''}</span>
         <span class="qbq-skilltag">${escHtml(L.skill)}</span>
       </div>`;
 }
@@ -10496,6 +10500,20 @@ function versionLabel(game, id, v) {
   const ps = data.versionPassages && data.versionPassages[v - 1];
   const title = ps && item && item.p != null && ps[item.p] ? plainText(ps[item.p].title || '').replace(/^from\s+/i, '') : '';
   return `${skill ? `(${skill}) ` : ''}${title ? `[${title}] ` : ''}${words}`;
+}
+// ✓ 12/8 (Marcos, on a tapped ✓ box in 📍 Right Now: "i want the right answers as well"): a question's right answer from
+// the part's site file, in the student's version — '' when the file is not here, the version is not known on a part with
+// versions (no answer beats a wrong one), or the question has no one answer to write (a whole table)
+function fileAnswerOf(game, id, v) {
+  const rep = SKILL_REPORTS[game];
+  const data = rep && rep.site ? reviewFormReady[reviewFormUrl(rep.site, rep.form)] : null;
+  if (!data) return '';
+  const versions = Array.isArray(data.versions) && data.versions.length > 1 ? data.versions : null;
+  if (versions && !(v > 0 && v <= versions.length)) return '';
+  const f = findReviewElement(versions ? versions[v - 1] || [] : data, id), el = f && f.el;
+  if (!el) return '';
+  if (f.kind === 'multi') return (el.answers || []).map(plainText).filter(Boolean).join(' / ');
+  return el.answer != null && el.answer !== '' && typeof el.answer !== 'object' ? plainText(String(el.answer)) : '';
 }
 // What an unfinished try has answered: each part logged as answered ({ e:'answer', id, ok }) and each saved miss (a miss
 // counts as missed, as on a finished try) → id → 'ok' | 'miss'; the last one answered; the order they were answered in
