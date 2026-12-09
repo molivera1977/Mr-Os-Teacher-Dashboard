@@ -4975,7 +4975,7 @@ function oweParts(b, ctx) {
   }
   if (!b.fam) return [{ key: b.game, label: b.label, games: [b.game], done: name => oweDone(b.game, oweRow(b.game, name)) }];
   if (b.members.every(g => INFP_GAMES.includes(g)))
-    return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, leveled: true, done: name => infpWhere(oweRow(g, name)).top >= 1 }));
+    return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, leveled: true, done: name => infpWhere(oweRow(g, name)).top >= infpTopOf(g) }));   // 12/9: every level, not just Level 1
   if (b.members.every(isStep)) return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, done: name => stepWhere(g, oweRow(g, name)).passed }));
   // any other set: Forms A/B/C of one part are one part (any form done), a Retake inside its Test
   const parts = new Map();
@@ -4989,7 +4989,12 @@ function oweParts(b, ctx) {
 // Practice A/B, a Test not given on the site, Science 1.2 mid-lesson — the real sheet 11/13) and Mr. O has not left it off.
 // 📌 fact assignments are his exception ("they are easy to forget about"): each is given to one student, so it counts.
 // 12/8: or Mr. O added it in ☑️ What counts — then it counts whatever the menu's time, finished by a classmate or not.
-const oweGiven  = (p, ctx) => !!p.facts || !!p.gk || !!p.mult || !!p.div || p.games.some(g => ctx.given.has(g));
+// 12/9 (Marcos: "kids should continue to show the inferences site, RAD, and Parts of Speech unless they have finished all
+// levels"): these three practice sites are owed whatever the menu's time and whether or not a classmate got there, until the
+// student has passed every step — Inference Practice all 8 activities at all 6 levels (the merry-go-round), R.A.D. Practice all
+// 8 activities, Parts of Speech HQ all 5 parts × Learn · Practice · Review. ☑️ What counts can still leave a part off.
+const OWE_UNTIL_DONE = new Set(['inference-practice', 'rad-practice', 'parts-of-speech']);
+const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || p.games.some(g => ctx.given.has(g));
 const oweOn     = (p, ctx) => p.win !== false && oweGiven(p, ctx);   // counts by itself (inside the time, a classmate finished it)
 const oweCounts = (p, ctx) => (!!ctx.add && ctx.add.has(p.key)) || (oweOn(p, ctx) && !ctx.skip.has(p.key));
 
@@ -5021,6 +5026,28 @@ function oweGk(p, name, ctx) {
 
 // Parts in order, each opening the next (gated steps, Inference Practice's Level 1s, a unit's steps before its Test
 // counts): how many of the counted ones are left, and which one is next
+// Inference Practice's merry-go-round (11/11): every activity at Level 1, then every activity at Level 2 … to the top level.
+// The step a student is on = the lowest level some counted activity has not passed, at the first such activity.
+// → { part, level, left: steps still to pass } or null (every level passed)
+function oweLevelNext(parts, name, ctx) {
+  const counted = parts.filter(p => oweCounts(p, ctx));
+  const tops = counted.map(p => infpWhere(oweRow(p.games[0], name)).top), topOf = p => infpTopOf(p.games[0]);
+  const left = counted.reduce((n, p, i) => n + Math.max(0, topOf(p) - tops[i]), 0);
+  if (!left) return null;
+  for (let L = 1; L <= Math.max(...counted.map(topOf)); L++) {
+    const i = counted.findIndex((p, k) => tops[k] < L && L <= topOf(p));
+    if (i >= 0) return { part: counted[i], level: L, left };
+  }
+  return null;
+}
+function oweLeveled(parts, name, ctx) {
+  const at = oweLevelNext(parts, name, ctx);
+  if (!at) return null;
+  if (!parts.some(p => p.games.some(g => oweStarted(g, name)))) return { detail: 'not started', state: 'none' };
+  const w = infpWhere(oweRow(at.part.games[0], name)), here = w.level === at.level;
+  const state = here && w.state === 'retry' ? 'retry' : here && w.state === 'working' ? 'working' : 'next';
+  return { detail: `${at.left} to go · on ${at.part.label} · Level ${at.level}${state === 'retry' ? ' ↻' : state === 'working' ? ' …' : ''}`, state };
+}
 function oweInOrder(parts, name, ctx, level = '') {
   const left = parts.filter(p => oweCounts(p, ctx) && !p.done(name));
   if (!left.length) return null;
@@ -5084,7 +5111,8 @@ function oweOf(b, name, ctx) {
   if (parts[0].div) return oweDiv(parts[0], name, ctx);     // ➗ div.js
   if (parts[0].unit) return oweUnit(parts, ctx, name);
   if (!b.fam) return oweSingle(parts[0], name, ctx);
-  if (parts[0].step) return oweInOrder(parts, name, ctx, parts[0].leveled ? ' at Level 1' : '');
+  if (parts[0].leveled) return oweLeveled(parts, name, ctx);   // 12/9: every level, in the merry-go-round's order
+  if (parts[0].step) return oweInOrder(parts, name, ctx);
   const left = parts.filter(p => oweCounts(p, ctx) && !p.done(name));
   if (!left.length) return null;
   if (!b.members.some(g => oweStarted(g, name))) return { detail: 'not started', state: 'none' };
@@ -5182,7 +5210,12 @@ function oweCtx(blocks) {
     given: new Set(blocks.flatMap(b => b.members).filter(g => (dashData[g] || []).some(s => STUDENT_ROSTER.includes(s.name) && (s.sessions || []).some(x => x.status === 'complete')))),
     skip: oweSkips(),
     add: oweAdds(),
-    partsOf: b => { if (!partsByBlock.has(b)) partsByBlock.set(b, oweParts(b, ctx).map(p => ({ ...p, win: b.inWindow !== false }))); return partsByBlock.get(b); },
+    partsOf: b => {
+      // 12/9: in the time or not, given or not, until every level is passed — once any student has worked on the site
+      const always = OWE_UNTIL_DONE.has(b.fam) && b.members.some(g => lastStudentSave(g) > 0);
+      if (!partsByBlock.has(b)) partsByBlock.set(b, oweParts(b, ctx).map(p => ({ ...p, win: always || b.inWindow !== false, ...(always ? { always: true } : {}) })));
+      return partsByBlock.get(b);
+    },
   };
   return ctx;
 }
@@ -12443,6 +12476,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo4"></script>
+<script src="todo.js?v=todo5"></script>
 </body>
 </html>

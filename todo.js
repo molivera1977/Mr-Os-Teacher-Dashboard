@@ -97,8 +97,11 @@ function todoUnitWords(unit, name, ctx, o, test) {
 // Parts done in order (gated steps, levels): the one to do now. A unit's steps (its Test not given yet) by the unit's own
 // names ("the Warm-Up", "the Practice"), any other part by its name in quotes.
 function todoInOrder(parts, name, ctx, o, unit) {
+  // 12/9: Inference Practice's step is an activity AT A LEVEL, on the merry-go-round's path: "Level 2: Prove It" (the level
+  // first, so a name that ends in "?" still ends the quote: "Level 3: How Does the Character Feel?")
+  const at = parts[0] && parts[0].leveled ? oweLevelNext(parts, name, ctx) : null;
   const left = parts.filter(p => oweCounts(p, ctx) && !p.done(name));
-  const part = left[0] || parts[0], label = part.label;
+  const part = at ? at.part : left[0] || parts[0], label = at ? `Level ${at.level} · ${todoBare(part.label)}` : part.label;
   let mid = todoMid(label), end = todoEnd(label);
   if (unit) {
     const n = todoUnitNames(unit), g = part.games[0];
