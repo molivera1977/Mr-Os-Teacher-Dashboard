@@ -10036,23 +10036,60 @@ GAME_ORDER.unshift(...RADP_GAMES);
 // Answer choices come from the site's own data/rad.js, built the same way the site builds them:
 // Color-Check has the three part choices; every other question lists its right answer first unless
 // `answer` says otherwise. Look Back questions carry the story as their passage.
+// 12/9 (Marcos: "fix what needs fixing" — the box showed Level 1's first version for every miss): the box reads every level
+// and version from the site's own files and shows the one each student had. A version's questions are written the way the
+// site saves a miss (script.js missText: the question, its "Question:", Color-Check's "Yellow box:"), so a miss's saved words
+// place it (a try's v counts within its level); its label says the level ("Level 3 · Version 2").
+const RADP_STEP_ASK = { P: 'Look back in the story. Which paragraph tells the answer?', R: 'Pick the Restate. Which start uses the key words?',
+  A: 'Pick the Answer. Which words answer the question?', D: 'Pick the Detail. Which detail tells MORE?' };   // script.js STEP_ASK
+const RADP_STORY_STEP_ASK = Object.assign({}, RADP_STEP_ASK, { A: 'Pick the Answer. Which words from the story answer the question?',
+  D: 'Pick the Detail. Which detail from the story tells MORE?' });                                                // STORY_STEP_ASK
+const RADP_COLOR_Q = 'Which part of the R.A.D. answer is in the yellow box?', RADP_PART_CHOICES = ['R — Restate', 'A — Answer', 'D — Detail'];
+function radpMissWords(q, ask, shown) {   // script.js missText
+  let t = q || '';
+  if (ask) t += ` Question: “${ask}”`;
+  if (shown && shown.mark) t += ` Yellow box: “${shown[shown.mark]}”`;
+  else if (typeof shown === 'string') t += ` Answer: “${shown}”`;
+  return t;
+}
+function radpItems(acts) {
+  return acts.flatMap(a => [
+    ...(a.items || []).map(it => {
+      const color = a.kind === 'color';   // 12/2: Color-Check's questions are a colored box on the site; here they are said in words
+      const choices = color ? RADP_PART_CHOICES : it.choices;
+      const right = color ? 'RAD'.indexOf(it.shown.mark) : (it.answer == null ? 0 : it.answer);
+      return { id: it.id, q: escHtml(radpMissWords(color ? RADP_COLOR_Q : it.q, it.ask, it.shown)), choices, answer: choices[right], explanation: it.why };
+    }),
+    ...(a.groups || []).flatMap(g => g.steps.map(s => Object.assign(
+      { id: s.id, q: escHtml(radpMissWords((a.usesStory ? RADP_STORY_STEP_ASK : RADP_STEP_ASK)[s.part], g.ask)),
+        choices: s.choices, answer: s.choices[s.answer == null ? 0 : s.answer], explanation: s.why },
+      a.usesStory ? { p: 0 } : {}))),
+  ]);
+}
+function radpAdapt(box) {
+  const acts = box.RAD_ACTIVITIES;
+  if (!acts) return null;
+  const story = acts.some(a => a.usesStory) ? box.RAD_STORY : null;
+  const v1 = Object.assign(radpItems(acts), { passages: story ? [story] : [] });
+  const list = (L, n, sets) => Object.assign(radpItems(sets.map(x => x.a)), { passages: sets.filter(x => x.a.usesStory && x.story).map(x => x.story) },
+    { label: `Level ${L} · Version ${n}` });
+  const versions = [Object.assign(v1, { label: 'Level 1 · Version 1' })];
+  const more = box.RAD_VERSIONS || {}, lv = box.RAD_LEVEL_SETS || {};
+  const count = Math.min(...acts.map(a => (more[a.kind] || []).length));
+  for (let n = 2; n <= count + 1; n++) versions.push(list(1, n, acts.map(a => { const v = more[a.kind][n - 2]; return { a: Object.assign({}, a, v), story: v.story }; })));
+  // the site's rule: a level is offered when every activity has it (script.js LEVELS)
+  (box.RAD_LEVELS || []).map(l => l.n).filter(L => L > 1 && acts.every(a => ((lv[a.kind] || {})[L] || []).length)).forEach(L => {
+    const n = Math.min(...acts.map(a => lv[a.kind][L].length));
+    for (let k = 1; k <= n; k++) versions.push(list(L, k, acts.map(a => { const v = lv[a.kind][L][k - 1]; return { a: Object.assign({}, a, v), story: v.story }; })));
+  });
+  versions.bySaid = true;   // place a miss by its words first (v is within a level)
+  versions.labels = versions.map(v => v.label);
+  return { items: v1, passages: v1.passages, versions };
+}
 REVIEW_FILES['rad-practice'] = {
   file: 'data/rad.js',
-  adapt: box => box.RAD_ACTIVITIES && {
-    items: box.RAD_ACTIVITIES.flatMap(a => [
-      ...(a.items || []).map(it => {
-        const choices = a.kind === 'color' ? ['R — Restate', 'A — Answer', 'D — Detail'] : it.choices;
-        const right = a.kind === 'color' ? 'RAD'.indexOf(it.shown.mark) : (it.answer == null ? 0 : it.answer);
-        // 12/2: Color-Check's questions are a colored box on the site; here they are said in words
-        const said = it.q ? it.q : escHtml((RADP_QUESTION_BANKS[`rad-practice-${a.kind}`] || {})[it.id] || '');
-        return { id: it.id, q: said, choices, answer: choices[right], explanation: it.why };
-      }),
-      ...(a.groups || []).flatMap(g => g.steps.map(s => Object.assign(
-        { id: s.id, q: g.ask, choices: s.choices, answer: s.choices[s.answer == null ? 0 : s.answer], explanation: s.why },
-        a.usesStory ? { p: 0 } : {}))),
-    ]),
-    passages: box.RAD_STORY ? [box.RAD_STORY] : [],
-  },
+  files: ['data/rad.js', 'data/rad-versions.js', 'data/levels.js', ...RADP_ACTIVITIES.map(a => `data/lvl-${a.kind}.js`)],
+  adapt: radpAdapt,
 };
 
 // ═══════════════════════════════════════════════════
@@ -10232,9 +10269,10 @@ function infpWhere(student, game) {
   const top = tries.filter(infpPassed).reduce((m, s) => Math.max(m, infpLevel(s.form)), 0);
   const last = tries.reduce((b, s) => !b || when(s) >= when(b) ? s : b, null);   // a tie → the later row, like onQuestion
   const L = infpLevel(last.form);
-  // R.A.D. Practice keeps its 11/15 rule from its gated-step days (Marcos: "Yes, keep it ✓"): a level already passed,
-  // opened again and left, stays passed — the hover says so. A try at a level not passed yet is "working" as before.
-  if (last.status === 'inprogress' && RADP_GAMES.includes(game) && L <= top) return { state: 'passed', level: top, top, tries, last, reopened: L };
+  // Marcos 11/15 ("Yes, keep it ✓"), R.A.D.'s rule from its gated-step days, on every leveled site since 12/9 ("fix what needs
+  // fixing"): a level already passed, opened again and left, stays passed — the hover says so. A try at a level not passed
+  // yet is "working" as before.
+  if (last.status === 'inprogress' && L <= top) return { state: 'passed', level: top, top, tries, last, reopened: L };
   if (last.status === 'inprogress') return { state: 'working', level: L, top, tries, last };
   if (!infpPassed(last) && L > top) return { state: 'retry', level: L, top, tries, last };
   return { state: 'passed', level: top, top, tries, last };
@@ -10467,13 +10505,15 @@ function loadReviewForm(site, form) {
   const custom = REVIEW_FILES[site];
   const url = reviewFormUrl(site, form);
   if (!reviewFormCache[url]) {
-    reviewFormCache[url] = fetch(url, { cache: 'no-store' })
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then(src => {
+    // 12/9: a site whose questions sit in several files (R.A.D. Practice's levels: custom.files) — all of them, in order, into one box
+    const urls = custom && custom.files ? custom.files.map(f => `https://mroteacher.com/${site}/${f}`) : [url];
+    reviewFormCache[url] = Promise.all(urls.map(u => fetch(u, { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })))
+      .then(srcs => {
         // The file assigns window.FORM_X — run it against a private object so the
         // two review sites' same-named globals can't collide.
         const box = {};
-        new Function('window', src)(box);
+        srcs.forEach(src => new Function('window', src)(box));
         const data = custom ? custom.adapt(box, form) : box['FORM_' + form];
         if (!data) throw new Error(`${url} (form ${form}) not found`);
         // math-module-2 (10/16): a retry gets new numbers — FORM_X_V holds every version (version 1 = FORM_X)
@@ -10782,13 +10822,20 @@ function tryAnswers(sess) {
 }
 // the version a pick's student had: the try's log, else the version whose words match what the miss saved, else 1
 function versionOfPick(versions, id, p) {
-  if (p.v > 0 && p.v <= versions.length) return p.v;
-  if (p.said) {
+  const bySaid = () => {
+    if (!p.said) return 0;
     const want = pickKey(p.said);
-    const i = versions.findIndex(list => { const f = findReviewElement(list || [], id); return f && pickKey(elWords(f)) === want; });
-    if (i >= 0) return i + 1;
-  }
-  return 1;
+    const hits = versions.map((list, i) => { const f = findReviewElement(list || [], id); return f && pickKey(elWords(f)) === want ? i + 1 : 0; }).filter(Boolean);
+    // 12/9 (R.A.D.): two versions with the same words (Meet R.A.D.'s "In the color check, which color shows the Detail?" in
+    // Level 1 Versions 3 and 4) → the one with the try's own version number (its label's "Version N"), then the one whose choices
+    // hold the pick
+    const sameV = n => p.v > 0 && (versions.labels ? (versions.labels[n - 1] || '').endsWith(`Version ${p.v}`) : n === p.v);
+    const holds = n => { const f = findReviewElement(versions[n - 1] || [], id); return p.picked != null && f && f.el && (f.el.choices || []).some(c => choiceText(c) === choiceText(p.picked)); };
+    return hits.find(n => sameV(n) && holds(n)) || hits.find(sameV) || hits.find(holds) || hits[0] || 0;
+  };
+  if (versions.bySaid) { const n = bySaid(); if (n) return n; }   // 12/9 R.A.D.: a try's v counts within its level; its words place it
+  if (p.v > 0 && p.v <= versions.length) return p.v;
+  return bySaid() || 1;
 }
 // ═══════════════════════════════════════════════════
 //  ▦ A TRUE/FALSE TABLE IS ONE QUESTION (11/30)
@@ -10855,8 +10902,9 @@ function questionBoxHtml(data, id, picks = [], { single = false, v = 0, showQ = 
     if (!f) return '';
     const who = byV.get(n);
     const names = who.map(p => escHtml(p.name));
-    const label = single ? (names.length ? `The version ${names[0]} had: version ${n}` : `The version they had: version ${n}`)
-      : names.length ? `Version ${n} · ${names.join(', ')} had this one` : `Version ${n} of this question · each retry has its own numbers`;
+    const vn = (versions.labels || [])[n - 1];   // 12/9: R.A.D. "Level 3 · Version 2"
+    const label = single ? (names.length ? `The version ${names[0]} had: ${vn || `version ${n}`}` : `The version they had: ${vn || `version ${n}`}`)
+      : names.length ? `${vn || `Version ${n}`} · ${names.join(', ')} had this one` : `${vn || `Version ${n}`} of this question · each retry has its own numbers`;
     return `<div class="qx-ver"><div class="qx-ver-head">${label}</div>${reviewElementHtml(f, who, { showQ: true, pic: pictureTag(data, id, n) })}</div>`;
   }).join('');
   return html || NO_QUESTION_HTML;
