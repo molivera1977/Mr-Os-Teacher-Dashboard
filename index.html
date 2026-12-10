@@ -5004,7 +5004,7 @@ function oweParts(b, ctx) {
   }
   if (!b.fam) return [{ key: b.game, label: b.label, games: [b.game], done: name => oweDone(b.game, oweRow(b.game, name)) }];
   if (b.members.every(g => INFP_GAMES.includes(g)))
-    return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, leveled: true, done: name => infpWhere(oweRow(g, name)).top >= infpTopOf(g) }));   // 12/9: every level, not just Level 1
+    return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, leveled: true, done: name => infpWhere(oweRow(g, name), g).top >= infpTopOf(g) }));   // 12/9: every level, not just Level 1
   if (b.members.every(isStep)) return b.members.map(g => ({ key: g, label: short(g), games: [g], step: true, done: name => stepWhere(g, oweRow(g, name)).passed }));
   // any other set: Forms A/B/C of one part are one part (any form done), a Retake inside its Test
   const parts = new Map();
@@ -5021,7 +5021,8 @@ function oweParts(b, ctx) {
 // 12/9 (Marcos: "kids should continue to show the inferences site, RAD, and Parts of Speech unless they have finished all
 // levels"): these three practice sites are owed whatever the menu's time and whether or not a classmate got there, until the
 // student has passed every step — Inference Practice all 8 activities at all 6 levels (the merry-go-round), R.A.D. Practice all
-// 8 activities, Parts of Speech HQ all 5 parts × Learn · Practice · Review. ☑️ What counts can still leave a part off.
+// 8 activities at all 6 levels (its levels came 12/9, the same merry-go-round), Parts of Speech HQ all 5 parts × Learn ·
+// Practice · Review. ☑️ What counts can still leave a part off.
 const OWE_UNTIL_DONE = new Set(['inference-practice', 'rad-practice', 'parts-of-speech']);
 const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || !!p.arena || p.games.some(g => ctx.given.has(g));
 const oweOn     = (p, ctx) => p.win !== false && oweGiven(p, ctx);   // counts by itself (inside the time, a classmate finished it)
@@ -5095,7 +5096,7 @@ function oweGk(p, name, ctx) {
 // → { part, level, left: steps still to pass } or null (every level passed)
 function oweLevelNext(parts, name, ctx) {
   const counted = parts.filter(p => oweCounts(p, ctx));
-  const tops = counted.map(p => infpWhere(oweRow(p.games[0], name)).top), topOf = p => infpTopOf(p.games[0]);
+  const tops = counted.map(p => infpWhere(oweRow(p.games[0], name), p.games[0]).top), topOf = p => infpTopOf(p.games[0]);
   const left = counted.reduce((n, p, i) => n + Math.max(0, topOf(p) - tops[i]), 0);
   if (!left) return null;
   for (let L = 1; L <= Math.max(...counted.map(topOf)); L++) {
@@ -5108,7 +5109,7 @@ function oweLeveled(parts, name, ctx) {
   const at = oweLevelNext(parts, name, ctx);
   if (!at) return null;
   if (!parts.some(p => p.games.some(g => oweStarted(g, name)))) return { detail: 'not started', state: 'none' };
-  const w = infpWhere(oweRow(at.part.games[0], name)), here = w.level === at.level;
+  const w = infpWhere(oweRow(at.part.games[0], name), at.part.games[0]), here = w.level === at.level;
   const state = here && w.state === 'retry' ? 'retry' : here && w.state === 'working' ? 'working' : 'next';
   return { detail: `${at.left} to go · on ${at.part.label} · Level ${at.level}${state === 'retry' ? ' ↻' : state === 'working' ? ' …' : ''}`, state };
 }
@@ -5117,7 +5118,7 @@ function oweInOrder(parts, name, ctx, level = '') {
   if (!left.length) return null;
   if (!parts.some(p => p.games.some(g => oweStarted(g, name)))) return { detail: 'not started', state: 'none' };
   const g = left[0].games[0];
-  const w = left[0].leveled ? infpWhere(oweRow(g, name)) : stepWhere(g, oweRow(g, name));
+  const w = left[0].leveled ? infpWhere(oweRow(g, name), g) : stepWhere(g, oweRow(g, name));
   const state = w.state === 'retry' ? 'retry' : w.state === 'working' ? 'working' : 'next';
   return { detail: `${left.length} to go${level} · on ${left[0].label}${state === 'retry' ? ' ↻' : state === 'working' ? ' …' : ''}`, state };
 }
@@ -5640,7 +5641,7 @@ function renderFamilyChooser(fam, members) {
     profiles: { games: members, title: famLabel, label: shortLabel } });
   grid.classList.add('wrap-heads');
   el.querySelector('#familyGrid').appendChild(grid);
-  if (members.every(g => INFP_GAMES.includes(g))) el.querySelector('#familyGrid').insertAdjacentHTML('afterend', INFP_LEGEND);
+  if (members.every(g => INFP_GAMES.includes(g))) el.querySelector('#familyGrid').insertAdjacentHTML('afterend', infpLegend(members));
   if (members.some(isStep)) el.querySelector('#familyGrid').insertAdjacentHTML('afterend', stepLegend(members));
 }
 
@@ -5696,7 +5697,7 @@ function renderAssignment() {
   if (stepPage) document.getElementById('sort-pct').textContent = 'Best Try';
   if (infpPage) {
     const st = infpStats(currentGame);
-    const where = studentData.filter(s => STUDENT_ROSTER.includes(s.name)).map(infpWhere);
+    const where = studentData.filter(s => STUDENT_ROSTER.includes(s.name)).map(s => infpWhere(s, currentGame));
     const top = Math.max(0, ...where.map(w => w.top));
     document.getElementById('assignmentStats').innerHTML = `
     <div class="stat-card"><div class="stat-num" style="color:var(--green)">${st.passed1}</div><div class="stat-label">Passed Level 1</div></div>
@@ -5758,7 +5759,7 @@ function renderAssignment() {
       const gradeColor = isBaseTen(currentGame) ? nbtTone(pct, { hi: "var(--green)", mid: "var(--yellow)", bad: "var(--red)" }) : pct>=90?'var(--green)':pct>=80?'var(--blue)':pct>=70?'var(--yellow)':pct>=60?'var(--orange)':'var(--red)';
       const writtenBadge = student.status === 'complete' ? getWrittenBadge(currentGame, name) : '';
       const onNow     = onQuestion(student);
-      const infp      = infpPage ? infpWhere(student) : null;
+      const infp      = infpPage ? infpWhere(student, currentGame) : null;
       const step      = stepPage ? stepWhere(currentGame, student) : null;
 
       tr.innerHTML = `
@@ -10030,10 +10031,8 @@ RADP_ACTIVITIES.forEach(a => {
   RADP_GAMES.push(game);
 });
 GAME_ORDER.unshift(...RADP_GAMES);
-// Its activities by pass mark (11/11, see GATED STEPS): each one opens the next at 70% (the site's PASS_PCT;
-// dashboard-steps-rad.spec.js compares them). Under 70% was a ✓ dot and counted in its class average.
-const RADP_PASS_PCT = 70;
-RADP_GAMES.forEach(g => { STEP_PASS[g] = RADP_PASS_PCT; });
+// 12/9 its activities go BY LEVEL, like Inference Practice: registered after Find The Proof ("R.A.D. PRACTICE BY LEVEL").
+// (11/11 – 12/9 they were gated steps by pass mark, STEP_PASS.)
 // Answer choices come from the site's own data/rad.js, built the same way the site builds them:
 // Color-Check has the three part choices; every other question lists its right answer first unless
 // `answer` says otherwise. Look Back questions carry the story as their passage.
@@ -10226,13 +10225,16 @@ function infpTopOf(game) { return INFP_TOP_LEVEL[game] || 6; }
 // a row with no level in its Form (none from the site does) counts as Level 1, where everyone starts: a finished try never shows as Not Started
 function infpLevel(form) { const m = /^Level (\d+)/.exec(String(form || '')); return m ? Number(m[1]) : 1; }
 function infpPassed(s) { return s.status === 'complete' && s.total > 0 && s.score >= Math.ceil(INFP_PASS_PCT / 100 * s.total); }
-function infpWhere(student) {
+function infpWhere(student, game) {
   const when = s => new Date(s.timestamp).getTime() || 0;
   const tries = (student && student.sessions) || [];
   if (!tries.length) return { state: 'notstarted', level: 0, top: 0, tries };
   const top = tries.filter(infpPassed).reduce((m, s) => Math.max(m, infpLevel(s.form)), 0);
   const last = tries.reduce((b, s) => !b || when(s) >= when(b) ? s : b, null);   // a tie → the later row, like onQuestion
   const L = infpLevel(last.form);
+  // R.A.D. Practice keeps its 11/15 rule from its gated-step days (Marcos: "Yes, keep it ✓"): a level already passed,
+  // opened again and left, stays passed — the hover says so. A try at a level not passed yet is "working" as before.
+  if (last.status === 'inprogress' && RADP_GAMES.includes(game) && L <= top) return { state: 'passed', level: top, top, tries, last, reopened: L };
   if (last.status === 'inprogress') return { state: 'working', level: L, top, tries, last };
   if (!infpPassed(last) && L > top) return { state: 'retry', level: L, top, tries, last };
   return { state: 'passed', level: top, top, tries, last };
@@ -10250,17 +10252,17 @@ function infpTip(w, student, game) {
   const now = w.state === 'working' ? `Working on Level ${w.level}${on ? ' · ' + on : ''}`
     : w.state === 'retry' ? `Level ${w.level}: ${w.last.score} of ${w.last.total}, not passed yet · a retry is next`
     : w.top >= infpTopOf(game) ? `Passed all ${infpTopOf(game)} levels` : `Passed Level ${w.top}`;
-  return now + (w.state !== 'passed' && w.top ? ` · passed Level ${w.top}` : '') + (bests ? ` · best: ${bests}` : '');
+  return now + (w.reopened ? ` · opened Level ${w.reopened} again, not finished` : '') + (w.state !== 'passed' && w.top ? ` · passed Level ${w.top}` : '') + (bests ? ` · best: ${bests}` : '');
 }
 function infpDotCell(game, student) {
-  const w = infpWhere(student);
+  const w = infpWhere(student, game);
   const cls = { passed: 'complete', working: 'inprogress', retry: 'retry', notstarted: 'notstarted' }[w.state];
   const tip = w.state === 'notstarted' ? 'Not Started' : infpTip(w, student, game);
   return `<td><span class="status-dot infp-dot ${cls}" title="${escHtml(tip)}" data-game="${escHtml(game)}">${w.level ? 'L' + w.level : ''}</span></td>`;
 }
 /* One activity, the whole class: passed Level 1, and per level reached — passed / working / need a retry */
 function infpStats(game) {
-  const where = (dashData[game] || []).filter(s => STUDENT_ROSTER.includes(s.name)).map(infpWhere);
+  const where = (dashData[game] || []).filter(s => STUDENT_ROSTER.includes(s.name)).map(s => infpWhere(s, game));
   const levels = {};
   const at = L => (levels[L] = levels[L] || { passed: 0, working: 0, retry: 0 });
   where.forEach(w => {
@@ -10316,7 +10318,7 @@ function infpScoreText(w) {
 }
 /* The student window's line for the Inference Practice set: levels, not an average */
 function infpProfileSummary(name, games) {
-  const where = games.map(g => infpWhere((dashData[g] || []).find(x => x.name === name)));
+  const where = games.map(g => infpWhere((dashData[g] || []).find(x => x.name === name), g));
   const n = st => where.filter(w => w.state === st).length;
   const reached = Math.max(0, ...where.map(w => w.top));
   return `✅ passed Level 1 on ${where.filter(w => w.top >= 1).length} of ${games.length}` +
@@ -10327,6 +10329,8 @@ const INFP_LEGEND = `<div class="infp-legend"><span><span class="status-dot comp
   <span><span class="status-dot inprogress">L2</span>working on Level 2</span>
   <span><span class="status-dot retry">L1</span>finished Level 1 below 6 of 8 · a retry is next</span>
   <span>Hover a dot for the question they are on and their best score at each level.</span></div>`;
+// 12/9: R.A.D. Practice has 9- and 12-question activities too — its key says the pass mark, not "6 of 8"
+const infpLegend = games => games.every(g => (MAX_SCORES[g] || 8) === 8) ? INFP_LEGEND : INFP_LEGEND.replace('below 6 of 8', `below ${INFP_PASS_PCT}%`);
 
 // ═══════════════════════════════════════════════════
 // ── FIND THE PROOF (mroteacher.com/find-the-proof) ── Marcos 12/7/2026: "Set up repo + dashboard"
@@ -10365,6 +10369,15 @@ const FTP_MIN_SECS = 152;
   const after = Math.max(-1, ...INFP_ACTIVITIES.map(a => GAME_ORDER.indexOf(`inference-practice-${a.kind}`)));
   if (!GAME_ORDER.includes(FTP_GAME)) GAME_ORDER.splice(after + 1, 0, FTP_GAME);
 })();
+
+// ── R.A.D. PRACTICE BY LEVEL (Marcos 12/9: "Can we add levels like there are on Inference Practice?") ──
+// Level 1 = the site as it was (FK 1.5); Levels 2–6 = FK 2.0 … 4.0: the same 8 activities and question ids, the merry-go-round
+// (all 8 at Level 1, then all 8 at Level 2 …), 70% of an activity's questions passes (the site's PASS_PCT = INFP_PASS_PCT).
+// The Form column carries the level ("Level 2 · 2.0"); a row from before 12/9 has none = Level 1. So its dots, cards, results
+// page, student window and the owed list / To-Do lines are Inference Practice's (the 11/11 leveled standard). Its games are
+// already in GAME_ORDER (the R.A.D. block); its answer-choice panel (SKILL_REPORTS site) still shows Level 1's choices.
+const RADP_TOP_LEVEL = 6;
+RADP_GAMES.forEach(g => { INFP_TOP_LEVEL[g] = RADP_TOP_LEVEL; if (!INFP_GAMES.includes(g)) INFP_GAMES.push(g); });
 
 // ═══════════════════════════════════════════════════
 // ── PARTS OF SPEECH HQ (mroteacher.com/parts-of-speech-hq) ──
@@ -11065,7 +11078,7 @@ function statLists(where) {
   const max = MAX_SCORES[game] || 100;
   L['⚑ Flagged'] = () => data.filter(isFlagged).map(s => person(s.name));
   if (INFP_GAMES.includes(game)) {
-    const w = n => (find(n) ? infpWhere(find(n)) : { state: 'notstarted', top: 0 });
+    const w = n => (find(n) ? infpWhere(find(n), game) : { state: 'notstarted', top: 0 });
     L['Passed Level 1'] = () => rosterWith((s, n) => w(n).top >= 1).map(n => person(n, `passed level ${w(n).top}`));
     L['Working'] = () => rosterWith((s, n) => w(n).state === 'working').map(n => person(n, [`level ${w(n).level}`, goingScoreText(find(n), max)].filter(Boolean).join(' · ')));
     L['Need a Retry'] = () => rosterWith((s, n) => w(n).state === 'retry').map(n => person(n, `level ${w(n).level}`));
@@ -11862,7 +11875,7 @@ function openProfile(name, scope) {
       if (!student) {
         tr.innerHTML = `<td>${label}</td><td><span class="status-pill notstarted">⬜ Not Started</span></td><td colspan="5" style="color:var(--muted);">—</td>`;
       } else if (INFP_GAMES.includes(game)) {   // the level, the try that matters, the best per level (11/11)
-        const w = infpWhere(student);
+        const w = infpWhere(student, game);
         tr.innerHTML = `
           <td>${label}</td>
           <td>${infpPill(w, student, game)}</td>
@@ -12667,6 +12680,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo10"></script>
+<script src="todo.js?v=todo11"></script>
 </body>
 </html>

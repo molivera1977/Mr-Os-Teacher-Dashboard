@@ -43,7 +43,8 @@ function todoSiteOf(b) {
   const g = b.game || b.members[0] || '';
   // 12/8: Find The Proof uses Inference Practice's level code (it is in INFP_GAMES), but it is its own site
   if (g === 'find-the-proof') return 'find-the-proof';
-  if (INFP_GAMES.includes(g)) return 'inference-practice';
+  // 12/9: so is R.A.D. Practice (its levels use the same code) — its own site, by TODO_SITE_RULES
+  if (INFP_GAMES.includes(g) && !RADP_GAMES.includes(g)) return 'inference-practice';
   const rule = TODO_SITE_RULES.find(([re]) => re.test(g));
   return rule ? rule[1] : 'portal:' + g;   // a site not known yet: the To-Do List site sends the kid to the class portal
 }
