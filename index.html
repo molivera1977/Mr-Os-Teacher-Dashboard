@@ -10408,6 +10408,43 @@ const FTP_MIN_SECS = 152;
   if (!GAME_ORDER.includes(FTP_GAME)) GAME_ORDER.splice(after + 1, 0, FTP_GAME);
 })();
 
+// ═══════════════════════════════════════════════════
+// ── MAIN IDEA AND SUPPORTING DETAILS (mroteacher.com/main-idea-and-supporting-details) ── Marcos 12/9/2026: "Yes, your picks"
+// His name for it: "Main Idea and Supporting Details". ONE activity, game main-idea-and-supporting-details, Level 1 → 7
+// (Level 7 = the test level), Find The Proof's engine: a passage asks 8 answers (6 questions; two are two-part) and 6 of 8
+// (70%, every part its own point) opens the next level; a retry gets version 2 (a new passage). Leveled like Find The Proof
+// (INFP_GAMES, 7 levels). The real test's way (his 12/10 standard): a two-part question is 1 point, only when both parts
+// are right → out of 6, shown beside the score on this dashboard only (realWayGame).
+const MIS_GAME = 'main-idea-and-supporting-details';
+const MIS_DASH_ITEMS = [
+  { id: 'Q1.A', skill: 'Main idea',         q: 'Q1 Part A: Which sentence best describes (or tells) the main idea of the passage?' },
+  { id: 'Q1.B', skill: 'Supporting detail', q: 'Q1 Part B: Which detail from the passage best supports your answer in part A?' },
+  { id: 'Q2.A', skill: 'Main problem',      q: 'Q2 Part A: Which sentence best describes the main problem in the passage?' },
+  { id: 'Q2.B', skill: 'Supporting detail', q: 'Q2 Part B: Which detail from the passage best supports your answer in part A?' },
+  { id: 'Q3',   skill: 'Supporting detail', q: 'Q3 · Prove the inference: The reader can infer that … Which detail from the passage best supports this inference?' },
+  { id: 'Q4',   skill: 'Supporting detail', q: 'Q4 · Prove the conclusion: … Which detail from the passage best supports this conclusion?' },
+  { id: 'Q5',   skill: 'Supporting detail', q: 'Q5 · Prove the idea: Which sentence from the passage best supports the idea that …?' },
+  { id: 'Q6',   skill: 'Supporting detail', q: 'Q6 · Pick three: Select three sentences from the passage that best support the idea that …' }
+];
+const MIS_STANDARDS = { 'Main idea': 'RI.4.2', 'Main problem': 'RI.4.2', 'Supporting detail': 'RI.4.1' };
+// The fastest real finish, as Find The Proof: the passage lock (20 s at least) + 6 s pause, then 7 × (12 s read lock + 6 s) = 152 s
+const MIS_MIN_SECS = 152;
+(function addMainIdea() {
+  const bank = {}, texts = {};
+  MIS_DASH_ITEMS.forEach(q => { bank[q.id] = `(${q.skill}) ${q.q}`; texts[q.id] = q.q; });
+  GAME_LABELS[MIS_GAME]         = '📖 Main Idea and Supporting Details';
+  MAX_SCORES[MIS_GAME]          = MIS_DASH_ITEMS.length;
+  MIN_COMPLETION_SECS[MIS_GAME] = MIS_MIN_SECS;
+  SKILL_REPORTS[MIS_GAME]       = { bank, form: 'Q', standards: MIS_STANDARDS };   // every id starts with Q
+  INFP_QUESTION_BANKS[MIS_GAME] = texts;
+  INFP_TOP_LEVEL[MIS_GAME]      = 7;
+  INFP_GAMES.push(MIS_GAME);
+  LIVE_LESSONS[MIS_GAME] = { group: [MIS_GAME], title: 'Main Idea and Supporting Details', labels: { [MIS_GAME]: 'Main Idea and Supporting Details' } };
+  // right after Find The Proof
+  const after = GAME_ORDER.indexOf(FTP_GAME);
+  if (!GAME_ORDER.includes(MIS_GAME)) GAME_ORDER.splice(after + 1, 0, MIS_GAME);
+})();
+
 // ── R.A.D. PRACTICE BY LEVEL (Marcos 12/9: "Can we add levels like there are on Inference Practice?") ──
 // Level 1 = the site as it was (FK 1.5); Levels 2–6 = FK 2.0 … 4.0: the same 8 activities and question ids, the merry-go-round
 // (all 8 at Level 1, then all 8 at Level 2 …), 70% of an activity's questions passes (the site's PASS_PCT = INFP_PASS_PCT).
@@ -12389,7 +12426,8 @@ function eventsOf(sess) {
 // site gives each part its own point (his 11/22 pick: "I want to see where they make a mistake"), so a part is out of 14.
 // Each FINISHED try of these four parts also shows its score the real test's way (out of 10): on this dashboard only —
 // the site, the kids' screens and every pass mark stay as they are.
-function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'].includes(game); }
+// + Main Idea and Supporting Details (12/10: his 12/10 standard, every new SBAC practice site)
+function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details'].includes(game); }
 function realWayOf(sess, game) {
   const cfg = SKILL_REPORTS[game];
   if (!realWayGame(game) || !cfg || !sess || sess.status !== 'complete') return null;
@@ -12728,6 +12766,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo11"></script>
+<script src="todo.js?v=todo12-mis"></script>
 </body>
 </html>
