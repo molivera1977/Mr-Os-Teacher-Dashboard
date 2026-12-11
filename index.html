@@ -1160,6 +1160,7 @@ const GAME_ORDER = [
   'energymotion-lesson',
   'lfa-test', 'lfb-test', 'lfr-review', 'lfw-warmup',
   'ifa-test', 'ifb-test', 'ifr-review', 'ifw-warmup',
+  'pva-test', 'pvb-test', 'pvr-review', 'pvw-warmup',
   'nbta-test', 'nbtb-test', 'nbtp-practice', 'nbtw-warmup',
   'mod5t-test', 'mod5u-test', 'mod5b-review', 'mod5-practice', 'mod5w-warmup',
   'mod4t-test', 'mod4u-test', 'mod4b-review', 'mod4-practice', 'mod4w-warmup',
@@ -1401,6 +1402,10 @@ const GAME_LABELS = {
   'nbtp-practice': '🌱 SBAC Base Ten — Practice',
   'nbta-test':     '📝 SBAC Base Ten — Test Form A',
   'nbtb-test':     '📝 SBAC Base Ten — Test Form B',
+  'pvw-warmup': '🔥 SBAC Place Value — Warm Up',      // 12/10: the rebuilt SBAC FIAB Place Value — 4 parts
+  'pvr-review': '🌱 SBAC Place Value — Practice',     // form R = the Practice (labels only)
+  'pva-test':   '📝 SBAC Place Value — Test A',
+  'pvb-test':   '📝 SBAC Place Value — Test B',
   'ifw-warmup': '🔥 SBAC Inferences (Info) — Warm Up',   // 11/30: SBAC FIAB Make and Support Inferences (Informational) — 4 parts
   'ifr-review': '📘 SBAC Inferences (Info) — Review',
   'ifa-test':   '📝 SBAC Inferences (Info) — Test A',
@@ -1544,6 +1549,10 @@ const MAX_SCORES = {
   'nbtb-test': 15,
   'nbtp-practice': 15,
   'nbtw-warmup': 15,       // only its 15 questions are scored (the worked examples and the steps are not)
+  'pva-test': 21,
+  'pvb-test': 21,
+  'pvr-review': 21,
+  'pvw-warmup': 21,   // 21 a part: each table row is its own point (12/10); the real test's way (13) is beside it
   // Inferences (Info) FIAB: 10 questions each — 4 two-part worth 2 (Part A + Part B) + 6 MC worth 1
   'ifw-warmup': 14,
   'ifr-review': 14,
@@ -5475,6 +5484,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'rliabw-review': 'rliab-review',   // Read Literary Warm Up joins the A/B/C group
   'nbtw-warmup': 'nbt', 'nbtp-practice': 'nbt', 'nbta-test': 'nbt', 'nbtb-test': 'nbt',
   'ifw-warmup': 'ifi', 'ifr-review': 'ifi', 'ifa-test': 'ifi', 'ifb-test': 'ifi',   // Inferences (Info) FIAB, 4 parts (11/30)
+  'pvw-warmup': 'pv2', 'pvr-review': 'pv2', 'pva-test': 'pv2', 'pvb-test': 'pv2',   // Place Value FIAB rebuilt, 4 parts (12/10)
   'lfw-warmup': 'lfi', 'lfr-review': 'lfi', 'lfa-test': 'lfi', 'lfb-test': 'lfi',   // Listening FIAB, 4 parts (12/6)
   'mod5w-warmup': 'mod5', 'mod5-practice': 'mod5', 'mod5b-review': 'mod5', 'mod5t-test': 'mod5', 'mod5u-test': 'mod5',
   'mod4w-warmup': 'mod4', 'mod4-practice': 'mod4', 'mod4b-review': 'mod4', 'mod4t-test': 'mod4', 'mod4u-test': 'mod4',
@@ -5485,6 +5495,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
 const FORM_FAMILY_LABELS = {
   'nbt':           '🧮 SBAC Base Ten',
   'ifi':           '🔍 SBAC Inferences (Info)',
+  'pv2':           '🔢 SBAC Place Value',
   'lfi':           '🎧 SBAC Listening',
   'mod5':          '🧮 Math Module 5 Review and Test',
   'mod4':          '🧮 Math Module 4 Review and Test',
@@ -5493,7 +5504,7 @@ const FORM_FAMILY_LABELS = {
   'mod1':          '🔢 Math Module 1 Review and Test',
   'rliab-review':  '📚 SBAC Read Literary',
   'ilfiab-review': '🔍 SBAC Inferences (Lit)',
-  'pvfiab-review': '🔢 SBAC Place Value',
+  'pvfiab-review': '🔢 SBAC Place Value (fall · Forms A–C)',
   'rounding':      '🎯 Rounding Review and Quiz - Mechanics Edition',
   'rounding2':     '🎯 Rounding Review and Quiz - Numberline Edition',
   'ag':            'The Ant and the Grasshopper Review and Test',
@@ -5503,7 +5514,7 @@ const FORM_FAMILY_LABELS = {
   'awoc':          'A World of Change Review and Test',
 };
 // Groups whose members are parts of one assignment (Vocabulary / Comprehension / Cloze), not forms
-const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
+const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'pv2': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
 function familyNoun(fam, plural) {
   const n = FAMILY_NOUN[fam] || ['form', 'forms'];
   return plural ? n[1] : n[0];
@@ -5527,6 +5538,7 @@ function formLetterOf(game) {
   if (game === 'rliabw-review') return '0';   // Read Literary: Warm Up, then Form A → C
   if (game === 'ifr-review') return '1';      // Inferences (Info): Warm Up, the Review, then Test A, Test B
   if (game === 'lfr-review') return '1';      // Listening: the same order
+  if (game === 'pvr-review') return '1';      // Place Value (12/10): Warm Up, the Practice, then Test A, Test B
   const m = /^.+?([abc])-(review|test)$/.exec(game) || /Form ([ABC])/.exec(GAME_LABELS[game] || '');
   return m ? m[1].toUpperCase() : 'Z';
 }
@@ -6504,6 +6516,140 @@ const NBT_SKILL_BANK = {};
 Object.entries(NBT_SKILLS).forEach(([skill, ids]) =>
   ids.forEach(id => { NBT_SKILL_BANK[id] = `(${skill}) ${NBT_QUESTIONS[id]}`; }));
 // ── NBT BANK END ──
+// ── PV2 BANK START (sbac-place-value-fiab-review tools/dash_wire.js) ──
+// ── SBAC FIAB · Place Value and Multidigit Whole Numbers, rebuilt (sbac-place-value-fiab-review, 12/10) — 4.NBT.1–3.
+// Four parts (Marcos 12/10: "warm up, practice, test a, test b"): Warm Up (pvw-warmup, W01–W13) · Practice
+// (pvr-review, R01–R13) · Test A (pva-test, A01–A13) · Test B (pvb-test, B01–B13); a retake is the same form.
+// 21 points a part: each True/False or Yes/No table ROW is its own point (12/10, Marcos's SBAC standard); a miss is
+// saved per wrong row (A06.2), each row with its own skill. Each finished try also shows the real test's way (13: a table
+// is 1 point only when every row is right) — realWayGame, on this dashboard only. Two takes of the Warm Up and the Practice share ids; these labels
+// are take 1's. Built by the site's tools/dash_wire.js from its data/ — numbers are our own, never the real test's.
+const PV2_QUESTIONS = {
+  "W01": "Select True or False for each comparison.",
+  "W01.1": "347 = 300 + 40 + 7 (True or False)",
+  "W01.2": "five hundred forty-six > 5 hundreds + 6 tens + 4 ones (True or False)",
+  "W01.3": "four hundred < three hundred ninety (True or False)",
+  "W02": "Round 471 to the nearest hundred. Enter your answer in the response box.",
+  "W03": "What digit can you put in the box to make the comparison true? 3□47 > 3245",
+  "W04": "Enter the symbol (<, >, or =) that goes in the box that makes this comparison true. 352 □ 2 ones + 5 tens + 3 hundreds",
+  "W05": "Select the statement that explains how the values of the numbers 8 and 80 are different.",
+  "W06": "When rounding to the nearest thousand, which numbers round to 4000? Select Yes if the number rounds to 4000. Select No if the number does not round to 4000.",
+  "W06.1": "3900 (Yes or No)",
+  "W06.2": "4800 (Yes or No)",
+  "W06.3": "4100 (Yes or No)",
+  "W07": "Round 2104 to the nearest thousand. Enter your answer in the response box.",
+  "W08": "Select True or False for each comparison.",
+  "W08.1": "56 < 6 + 50 (True or False)",
+  "W08.2": "9 tens + 20 ones = 1 hundred + 1 ten (True or False)",
+  "W08.3": "2 + 70 > 2 tens + 7 ones (True or False)",
+  "W09": "When rounding to the nearest thousand, which numbers round to 6000? Select Yes if the number rounds to 6000. Select No if the number does not round to 6000.",
+  "W09.1": "6200 (Yes or No)",
+  "W09.2": "5700 (Yes or No)",
+  "W09.3": "6600 (Yes or No)",
+  "W10": "Enter the symbol (<, >, or =) that makes this comparison true. 300 + 40 + 5 □ 2 hundreds + 14 tens + 5 ones",
+  "W11": "Select the statement that explains how the values of the numbers 6 and 60 are different.",
+  "W12": "Round 18,300 to the nearest ten thousand. Enter your answer in the response box.",
+  "W13": "Jada rounded 281 and got 300. Theo rounded 281 and got 280. Jada and Theo are both correct. Jada claimed, \"Rounding to the nearest hundred always gives a bigger number than rounding to the nearest ten.\" Which number, when rounded, can be used to show that Jada's claim is not correct?",
+  "R01": "Select True or False for each comparison.",
+  "R01.1": "470 = 400 + 7 (True or False)",
+  "R01.2": "one thousand three hundred > 1 thousand + 3 ones (True or False)",
+  "R01.3": "eight hundred nine < eight hundred ninety (True or False)",
+  "R02": "Round 6372 to the nearest hundred. Enter your answer in the response box.",
+  "R03": "What digit can you put in the box to make the comparison true? 4□29 > 4530",
+  "R04": "Enter the symbol (<, >, or =) that goes in the box that makes this comparison true. 406 □ 6 tens + 4 hundreds",
+  "R05": "Select the statement that explains how the values of the numbers 50 and 500 are different.",
+  "R06": "When rounding to the nearest thousand, which numbers round to 7000? Select Yes if the number rounds to 7000. Select No if the number does not round to 7000.",
+  "R06.1": "6804 (Yes or No)",
+  "R06.2": "7215 (Yes or No)",
+  "R06.3": "6472 (Yes or No)",
+  "R07": "Round 7281 to the nearest thousand. Enter your answer in the response box.",
+  "R08": "Select True or False for each comparison.",
+  "R08.1": "264 < 4 + 200 + 60 (True or False)",
+  "R08.2": "13 tens + 10 ones = 1 hundred + 4 tens (True or False)",
+  "R08.3": "30 + 5 + 100 > 1 hundred + 4 tens + 3 ones (True or False)",
+  "R09": "When rounding to the nearest thousand, which numbers round to 3000? Select Yes if the number rounds to 3000. Select No if the number does not round to 3000.",
+  "R09.1": "3800 (Yes or No)",
+  "R09.2": "3310 (Yes or No)",
+  "R09.3": "2650 (Yes or No)",
+  "R10": "Enter the symbol (<, >, or =) that makes this comparison true. 6 + 400 + 20 □ 3 hundreds + 12 tens + 6 ones",
+  "R11": "Select the statement that explains how the values of the numbers 90 and 900 are different.",
+  "R12": "Round 25,604 to the nearest ten thousand. Enter your answer in the response box.",
+  "R13": "Lena rounded 431 and got 430. Omar rounded 431 and got 400. Lena and Omar are both correct. Lena claimed, \"When you round a number to the nearest ten, you always get more than when you round it to the nearest hundred.\" Which number, when rounded, can be used to show that Lena's claim is not correct?",
+  "A01": "Select True or False for each comparison.",
+  "A01.1": "860 = 800 + 6 (True or False)",
+  "A01.2": "five thousand four hundred > 5 thousands + 40 ones (True or False)",
+  "A01.3": "four thousand < three thousand eight hundred (True or False)",
+  "A02": "Round 41,762 to the nearest hundred. Enter your answer in the response box.",
+  "A03": "What digit can you put in the box to make the comparison true? 52,□18 > 52,819",
+  "A04": "Enter the symbol (<, >, or =) that goes in the box that makes this comparison true. 7310 □ 3 tens + 1 hundred + 7 thousands",
+  "A05": "Select the statement that explains how the values of the numbers 270 and 2700 are different.",
+  "A06": "When rounding to the nearest thousand, which numbers round to 57,000? Select Yes if the number rounds to 57,000. Select No if the number does not round to 57,000.",
+  "A06.1": "56,731 (Yes or No)",
+  "A06.2": "57,268 (Yes or No)",
+  "A06.3": "57,512 (Yes or No)",
+  "A07": "Round 35,418 to the nearest thousand. Enter your answer in the response box.",
+  "A08": "Select True or False for each comparison.",
+  "A08.1": "453 < 3 + 50 + 400 (True or False)",
+  "A08.2": "27 tens + 40 ones = 3 hundreds + 1 ten (True or False)",
+  "A08.3": "70 + 4 + 200 > 2 hundreds + 4 tens + 7 ones (True or False)",
+  "A09": "When rounding to the nearest thousand, which numbers round to 74,000? Select Yes if the number rounds to 74,000. Select No if the number does not round to 74,000.",
+  "A09.1": "74,306 (Yes or No)",
+  "A09.2": "74,850 (Yes or No)",
+  "A09.3": "73,547 (Yes or No)",
+  "A10": "Enter the symbol (<, >, or =) that makes this comparison true. 40 + 7000 + 2 + 300 □ 6 thousands + 13 hundreds + 2 ones + 4 tens",
+  "A11": "Select the statement that explains how the values of the numbers 470 and 4700 are different.",
+  "A12": "Round 246,903 to the nearest ten thousand. Enter your answer in the response box.",
+  "A13": "Priya rounded 4276 and got 4000. Mateo rounded 4276 and got 4280. Priya and Mateo are both correct. Priya claimed, \"No number rounds to the same answer at the nearest thousand and at the nearest ten.\" Which number, when rounded, can be used to show that Priya's claim is not correct?",
+  "B01": "Select True or False for each comparison.",
+  "B01.1": "690 = 600 + 9 (True or False)",
+  "B01.2": "three thousand eight > 3 thousands + 8 ones (True or False)",
+  "B01.3": "one thousand nine < one thousand ninety (True or False)",
+  "B02": "Round 76,451 to the nearest hundred. Enter your answer in the response box.",
+  "B03": "What digit can you put in the box to make the comparison true? 63,□90 > 63,591",
+  "B04": "Enter the symbol (<, >, or =) that goes in the box that makes this comparison true. 5208 □ 2 hundreds + 8 tens + 5 thousands",
+  "B05": "Select the statement that explains how the values of the numbers 830 and 8300 are different.",
+  "B06": "When rounding to the nearest thousand, which numbers round to 45,000? Select Yes if the number rounds to 45,000. Select No if the number does not round to 45,000.",
+  "B06.1": "44,488 (Yes or No)",
+  "B06.2": "44,815 (Yes or No)",
+  "B06.3": "45,390 (Yes or No)",
+  "B07": "Round 92,309 to the nearest thousand. Enter your answer in the response box.",
+  "B08": "Select True or False for each comparison.",
+  "B08.1": "617 < 7 + 600 + 10 (True or False)",
+  "B08.2": "15 tens + 30 ones = 1 hundred + 8 tens (True or False)",
+  "B08.3": "5 + 30 + 800 > 8 hundreds + 5 tens + 3 ones (True or False)",
+  "B09": "When rounding to the nearest thousand, which numbers round to 61,000? Select Yes if the number rounds to 61,000. Select No if the number does not round to 61,000.",
+  "B09.1": "61,172 (Yes or No)",
+  "B09.2": "60,509 (Yes or No)",
+  "B09.3": "61,620 (Yes or No)",
+  "B10": "Enter the symbol (<, >, or =) that makes this comparison true. 8 + 600 + 4000 + 90 □ 3 thousands + 15 hundreds + 8 ones + 9 tens",
+  "B11": "Select the statement that explains how the values of the numbers 610 and 6100 are different.",
+  "B12": "Round 618,520 to the nearest ten thousand. Enter your answer in the response box.",
+  "B13": "Hana rounded 6215 and got 6000. Luis rounded 6215 and got 6220. Hana and Luis are both correct. Hana claimed, \"Whenever I round to the nearest thousand, my answer is always smaller than my answer for the nearest ten.\" Which number, when rounded, can be used to show that Hana's claim is not correct?",
+};
+const PV2_SKILLS = {
+  "Number forms: true or false": ["W01","R01","A01","B01"],
+  "Expanded form": ["W01.1","R01.1","A01.1","B01.1"],
+  "Word form and unit form": ["W01.2","R01.2","A01.2","B01.2"],
+  "Word form": ["W01.3","R01.3","A01.3","B01.3"],
+  "Round to the nearest hundred": ["W02","R02","A02","B02"],
+  "Compare: the missing digit": ["W03","R03","A03","B03"],
+  "Compare: place-value parts out of order": ["W04","R04","A04","B04"],
+  "Each place is 10 times the next": ["W05","W11","R05","R11","A05","A11","B05","B11"],
+  "Round to the nearest thousand: yes or no": ["W06","W06.1","W06.2","W06.3","W09","W09.1","W09.2","W09.3","R06","R06.1","R06.2","R06.3","R09","R09.1","R09.2","R09.3","A06","A06.1","A06.2","A06.3","A09","A09.1","A09.2","A09.3","B06","B06.1","B06.2","B06.3","B09","B09.1","B09.2","B09.3"],
+  "Round to the nearest thousand": ["W07","R07","A07","B07"],
+  "Unit form: true or false": ["W08","R08","A08","B08"],
+  "Equal, not less or greater": ["W08.1","R08.1","A08.1","B08.1"],
+  "Tens and ones in other groups": ["W08.2","R08.2","A08.2","B08.2"],
+  "Parts out of order": ["W08.3","R08.3","A08.3","B08.3"],
+  "Compare: regrouped place value": ["W10","R10","A10","B10"],
+  "Round to the nearest ten thousand": ["W12","R12","A12","B12"],
+  "Rounding: show a claim is wrong": ["W13","R13","A13","B13"],
+};
+const PV2_STANDARDS = {"Number forms: true or false":"4.NBT.2","Round to the nearest hundred":"4.NBT.3","Compare: the missing digit":"4.NBT.2","Compare: place-value parts out of order":"4.NBT.2","Each place is 10 times the next":"4.NBT.1","Round to the nearest thousand: yes or no":"4.NBT.3","Round to the nearest thousand":"4.NBT.3","Unit form: true or false":"4.NBT.2","Compare: regrouped place value":"4.NBT.1","Round to the nearest ten thousand":"4.NBT.3","Rounding: show a claim is wrong":"4.NBT.3","Expanded form":"4.NBT.2","Word form and unit form":"4.NBT.2","Word form":"4.NBT.2","Equal, not less or greater":"4.NBT.2","Tens and ones in other groups":"4.NBT.2","Parts out of order":"4.NBT.2"};
+const PV2_SKILL_BANK = {};
+Object.entries(PV2_SKILLS).forEach(([skill, ids]) =>
+  ids.forEach(id => { PV2_SKILL_BANK[id] = `(${skill}) ${PV2_QUESTIONS[id]}`; }));
+// ── PV2 BANK END ──
 // ── Math Module 5 Review and Test (math-module-5, built 11/19) — multiply by a 1-digit number, two-step problems
 // (4.NBT.5, 4.OA.3). Module 4's four parts (Marcos 11/19): Warm-Up (mod5w-warmup, W01–W30: 6 worked examples
 // "Watch: …", 15 steps "Step: …" (not scored), 9 scored) · Practice (mod5-practice, P01–P15) · Review (mod5b-review,
@@ -8945,9 +9091,9 @@ const SKILL_REPORTS = {
   'ilfiaba-review': { bank: INFLIT_QUESTIONS, form: 'A', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review' },
   'ilfiabb-review': { bank: INFLIT_QUESTIONS, form: 'B', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review' },
   'ilfiabc-review': { bank: INFLIT_QUESTIONS, form: 'C', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review' },
-  'pvfiaba-review': { bank: PVFIAB_QUESTIONS, form: 'A', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review' },
-  'pvfiabb-review': { bank: PVFIAB_QUESTIONS, form: 'B', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review' },
-  'pvfiabc-review': { bank: PVFIAB_QUESTIONS, form: 'C', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review' },
+  'pvfiaba-review': { bank: PVFIAB_QUESTIONS, form: 'A', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review/fall' },
+  'pvfiabb-review': { bank: PVFIAB_QUESTIONS, form: 'B', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review/fall' },
+  'pvfiabc-review': { bank: PVFIAB_QUESTIONS, form: 'C', standards: PVFIAB_STANDARDS, site: 'sbac-place-value-fiab-review/fall' },
   'rounding2-practice-a': { bank: ROUND2_SKILL_BANK, form: 'E', standards: ROUND2_STANDARDS, site: 'math-rounding-quiz-2' },
   'rounding2-practice': { bank: ROUND2_SKILL_BANK, form: 'P', standards: ROUND2_STANDARDS, site: 'math-rounding-quiz-2' },
   'rounding2-review':   { bank: ROUND2_SKILL_BANK, form: 'A', standards: ROUND2_STANDARDS, site: 'math-rounding-quiz-2' },
@@ -8962,6 +9108,10 @@ const SKILL_REPORTS = {
   'nbtp-practice':   { bank: NBT_SKILL_BANK,    form: 'P', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
   'nbta-test':       { bank: NBT_SKILL_BANK,    form: 'A', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
   'nbtb-test':       { bank: NBT_SKILL_BANK,    form: 'B', standards: NBT_STANDARDS,    site: 'sbac-base-ten-iab-review' },
+  'pvw-warmup':      { bank: PV2_SKILL_BANK,    form: 'W', standards: PV2_STANDARDS,    site: 'sbac-place-value-fiab-review' },
+  'pvr-review':      { bank: PV2_SKILL_BANK,    form: 'R', standards: PV2_STANDARDS,    site: 'sbac-place-value-fiab-review' },
+  'pva-test':        { bank: PV2_SKILL_BANK,    form: 'A', standards: PV2_STANDARDS,    site: 'sbac-place-value-fiab-review' },
+  'pvb-test':        { bank: PV2_SKILL_BANK,    form: 'B', standards: PV2_STANDARDS,    site: 'sbac-place-value-fiab-review' },
   // Inferences (Info) FIAB (11/30): the id letter is the part — W = Warm Up, R = Review, A = Test A, B = Test B
   'ifw-warmup': { bank: IFI_QUESTIONS, form: 'W', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
   'ifr-review': { bank: IFI_QUESTIONS, form: 'R', standards: IFI_STANDARDS, site: 'sbac-inferences-info-fiab-review' },
@@ -10180,6 +10330,7 @@ addMathLive({ group: ['mod4w-warmup', 'mod4-practice', 'mod4b-review', 'mod4t-te
 // 11/27 push on; a row saved before that has no answers in its log (an older page: no boxes, its misses still listed)
 addMathLive({ group: ['mod3z-prewarmup', 'mod3w-warmup', 'mod3-practice', 'mod3a-review', 'mod3b-review', 'mod3t-test', 'mod3u-test'], title: 'Math Module 3', short: 'MM3', skills: MOD3_SKILLS });
 addMathLive({ group: ['nbtw-warmup', 'nbtp-practice', 'nbta-test', 'nbtb-test'], title: 'SBAC Base Ten', short: 'Base Ten', skills: NBT_SKILLS });
+addMathLive({ group: ['pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'], title: 'SBAC Place Value', short: 'Place Value', skills: PV2_SKILLS });
 // 🟩 WORKED OUT (11/23, Mrs. Wright's Class Scores): the Warm-Up and the Practice ask their scored questions in THIS order on
 // every version (the sites' keepsOrder; a step or a "try one like it" is not scored), so a row with no answer log shows its
 // first (score + misses) questions, each one not missed a ✓. The tests shuffle: not listed. Checked against each site's own
@@ -10621,7 +10772,7 @@ function reviewElementHtml(found, picks = [], { showQ = false, pic = '' } = {}) 
   } else if (kind === 'grid') {
     const wrongAns = (item.cols || ['True', 'False']).find(c => c !== el.answer);
     const names = wrongAns ? pickedBy(wrongAns) : [];
-    body = `<div class="qx-line">${item.q}</div>${pic}<div class="qx-line">“${el.text}” → <span class="qx-right qx-pill">${escHtml(el.answer)} ✅</span></div>` +
+    body = `<div class="qx-line">${String(item.q).replace(/\*\*/g, '')}</div>${pic}<div class="qx-line">“${el.text}” → <span class="qx-right qx-pill">${escHtml(el.answer)} ✅</span></div>` +
       (!names.length ? '' : names.length === 1 ? `<div class="qx-who">👈 answered ${escHtml(wrongAns)}: ${escHtml(names[0])}</div>`
         : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`);
   } else if (kind === 'symbol') {
@@ -10913,7 +11064,7 @@ function tableQuestionHtml(data, id, picks = [], { single = false, v = 0 } = {})
         : `<div class="qx-who qx-group">👈 answered ${escHtml(wrongAns)} · <b class="qx-n">${names.length}</b> ${names.map(escHtml).join(', ')}</div>`;
       return `<div class="qx-line${names.length ? ' qx-row-miss' : ''}">Row ${i + 1}: “${rw.text}” → <span class="qx-right qx-pill">${escHtml(rw.answer)} ✅</span></div>${said}`;
     }).join('');
-    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${item.q}</div>${pictureTag(data, id, versions ? n : 0)}${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
+    return `<div class="qx-ver">${label ? `<div class="qx-ver-head">${label}</div>` : ''}<div class="qx-line">${String(item.q).replace(/\*\*/g, '')}</div>${pictureTag(data, id, versions ? n : 0)}${lines}${item.explanation ? `<div class="qx-why"><b>Why:</b> ${item.explanation}</div>` : ''}</div>`;
   }).join('') || NO_QUESTION_HTML;
 }
 // one try's pick on question `id` (a table: its missed statements), placed for questionBoxHtml
@@ -11832,7 +11983,7 @@ function openDetail(name) {
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Attempt</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Score</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">%</th>
-          ${realWayGame(currentGame) ? '<th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);" title="The real test: a two-part question is 1 point, only when both parts are right">Real Test Way</th>' : ''}
+          ${realWayGame(currentGame) ? '<th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);" title="' + realWayTip(currentGame, true) + '">Real Test Way</th>' : ''}
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Date</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">On Task</th>
           <th style="padding:6px 10px;font-size:.72rem;text-align:left;color:var(--muted);">Left the Page</th>
@@ -12218,6 +12369,10 @@ function getQuestionText(id) {
     'nbtb-test': NBT_QUESTIONS,
     'nbtp-practice': NBT_QUESTIONS,
     'nbtw-warmup': NBT_QUESTIONS,
+    'pva-test': PV2_QUESTIONS,
+    'pvb-test': PV2_QUESTIONS,
+    'pvr-review': PV2_QUESTIONS,
+    'pvw-warmup': PV2_QUESTIONS,
     'ifw-warmup': IFI_QUESTIONS,
     'ifr-review': IFI_QUESTIONS,
     'ifa-test': IFI_QUESTIONS,
@@ -12305,6 +12460,10 @@ const UNIT_GATES = [
   // SBAC IAB Base Ten (11/14): no Review — 70% on the Practice opens Test Form A; Test Form B opens once Form A is finished.
   // eachTest: the two forms are two things to take (📋 Who Owes What lists each), not a test and its retake.
   { warmUp: 'nbtw-warmup', practiceA: 'nbtp-practice', tests: ['nbta-test', 'nbtb-test'], cutoff: 70, eachTest: true },
+  // SBAC FIAB Place Value, rebuilt (12/10): Base Ten's walk with the site's own part names — 70% on the Warm Up opens
+  // the Practice (form R), 70% on the Practice opens Test A, Test B once Test A is finished.
+  { warmUp: 'pvw-warmup', practiceA: 'pvr-review', tests: ['pva-test', 'pvb-test'], cutoff: 70, eachTest: true,
+    names: { warmUp: 'Warm Up', practice: 'Practice', testA: 'Test A', testB: 'Test B' } },
   // SBAC FIAB Inferences (Info) (11/30): the same walk as Base Ten — 70% on the Warm Up opens the Review, 70% on the Review
   // opens Test A, Test B once Test A is finished. Its Review plays the Practice's part; names = the site's own part names.
   { warmUp: 'ifw-warmup', practiceA: 'ifr-review', tests: ['ifa-test', 'ifb-test'], cutoff: 70, eachTest: true,
@@ -12427,7 +12586,14 @@ function eventsOf(sess) {
 // Each FINISHED try of these four parts also shows its score the real test's way (out of 10): on this dashboard only —
 // the site, the kids' screens and every pass mark stay as they are.
 // + Main Idea and Supporting Details (12/10: his 12/10 standard, every new SBAC practice site)
-function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details'].includes(game); }
+function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details', 'pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'].includes(game); }
+// each site's hover note: Inferences (Info) has two-part questions; Place Value (12/10) has tables
+const REAL_WAY_TABLES = new Set(['pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test']);
+function realWayTip(game, short) {
+  return REAL_WAY_TABLES.has(game)
+    ? 'The real test: a table is 1 point, only when every row is right' + (short ? '' : ' (this site gives each row a point)')
+    : 'The real test: a two-part question is 1 point, only when both parts are right' + (short ? '' : ' (this site gives each part a point)');
+}
 function realWayOf(sess, game) {
   const cfg = SKILL_REPORTS[game];
   if (!realWayGame(game) || !cfg || !sess || sess.status !== 'complete') return null;
@@ -12443,7 +12609,7 @@ function realWayOf(sess, game) {
 }
 function realWayHtml(sess, game) {
   const r = realWayOf(sess, game);
-  return r ? `<div class="real-way" title="The real test: a two-part question is 1 point, only when both parts are right (this site gives each part a point)">Real test way: ${r.right}/${r.total} · ${r.pct}%</div>` : '';
+  return r ? `<div class="real-way" title="${realWayTip(game)}">Real test way: ${r.right}/${r.total} · ${r.pct}%</div>` : '';
 }
 // a student's best finished try (most points the site's way: the try their best score is)
 function realWayBest(student, game) {
@@ -12458,7 +12624,7 @@ function realWayStep(w, game) {
 // one try's line under the results table: " · real test way 8/10 (80%)"
 function realWayInline(sess, game) {
   const r = realWayOf(sess, game);
-  return r ? ` · <span class="real-way-inline" title="The real test: a two-part question is 1 point, only when both parts are right">real test way <b>${r.right}/${r.total}</b> (${r.pct}%)</span>` : '';
+  return r ? ` · <span class="real-way-inline" title="${realWayTip(game, true)}">real test way <b>${r.right}/${r.total}</b> (${r.pct}%)</span>` : '';
 }
 function renderNeedsMe(cfg, data) {
   const wrap = document.getElementById('needsMeWrap');

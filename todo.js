@@ -26,7 +26,7 @@ const TODO_SITE_RULES = [
   [/^energymotion-/, 'science-energy-and-motion'], [/^startstop-/, 'science-starting-and-stopping'],
   [/^rounding2-/, 'rounding-numberline'], [/^rounding-/, 'rounding-mechanics'],
   [/^rliab/, 'sbac-read-literary'], [/^rad_quiz1$/, 'rad-online-quiz-1'], [/^gk-/, 'gk-hub'], [/^pos-/, 'parts-of-speech-hq'],
-  [/^ilfiab/, 'sbac-inferences-lit'], [/^pvfiab/, 'sbac-place-value'], [/^rad-practice-/, 'rad-practice'],   // found by the 12/4 dry run
+  [/^ilfiab/, 'sbac-inferences-lit'], [/^pvfiab/, 'sbac-place-value'], [/^pv[abrw]-/, 'sbac-place-value'], [/^rad-practice-/, 'rad-practice'],   // found by the 12/4 dry run
   [/^vocab-/, 'vocab-practice'], [/^atq-/, 'after-the-qps'],
 ];
 // A test (12/4, Marcos: "the one thing I want grayed out are tests and SBAC practices. Everything else can be done from
