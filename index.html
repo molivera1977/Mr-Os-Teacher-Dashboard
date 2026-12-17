@@ -1159,6 +1159,7 @@ const GAME_ORDER = [
   'talent-review-vocab', 'talent-review-comp', 'talent-review-cloze',
   'energymotion-lesson',
   'lfa-test', 'lfb-test', 'lfr-review', 'lfw-warmup',
+  'ila-test', 'ilb-test', 'ilr-review', 'ilw-warmup',
   'ifa-test', 'ifb-test', 'ifr-review', 'ifw-warmup',
   'pva-test', 'pvb-test', 'pvr-review', 'pvw-warmup',
   'nbta-test', 'nbtb-test', 'nbtp-practice', 'nbtw-warmup',
@@ -1414,6 +1415,10 @@ const GAME_LABELS = {
   'lfr-review': '📘 SBAC Listening — Review',
   'lfa-test':   '📝 SBAC Listening — Test A',
   'lfb-test':   '📝 SBAC Listening — Test B',
+  'ilw-warmup': '🔥 SBAC Inferences (Lit) — Warm Up',
+  'ilr-review': '🌱 SBAC Inferences (Lit) — Practice',
+  'ila-test': '📝 SBAC Inferences (Lit) — Test A',
+  'ilb-test': '📝 SBAC Inferences (Lit) — Test B',
   'mod5w-warmup': '🔥 MM5 — Warm-Up',          // 11/19: multiply by 1-digit numbers, two-step problems — Module 4's 4 parts
   'mod5-practice': '🌱 MM5 — Practice',
   'mod5b-review': '📘 MM5 — Review',
@@ -1563,6 +1568,11 @@ const MAX_SCORES = {
   'lfr-review': 16,
   'lfa-test': 16,
   'lfb-test': 16,
+  // Inferences (Literary) FIAB rebuilt: 16 points — 6 two-part questions worth 2 + 4 worth 1
+  'ilw-warmup': 16,
+  'ilr-review': 16,
+  'ila-test': 16,
+  'ilb-test': 16,
   'mod5t-test': 15,
   'mod5u-test': 15,
   'mod5b-review': 15,
@@ -5486,6 +5496,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'ifw-warmup': 'ifi', 'ifr-review': 'ifi', 'ifa-test': 'ifi', 'ifb-test': 'ifi',   // Inferences (Info) FIAB, 4 parts (11/30)
   'pvw-warmup': 'pv2', 'pvr-review': 'pv2', 'pva-test': 'pv2', 'pvb-test': 'pv2',   // Place Value FIAB rebuilt, 4 parts (12/10)
   'lfw-warmup': 'lfi', 'lfr-review': 'lfi', 'lfa-test': 'lfi', 'lfb-test': 'lfi',   // Listening FIAB, 4 parts (12/6)
+  'ilw-warmup': 'il2', 'ilr-review': 'il2', 'ila-test': 'il2', 'ilb-test': 'il2',   // Inferences (Literary) FIAB rebuilt, 4 parts
   'mod5w-warmup': 'mod5', 'mod5-practice': 'mod5', 'mod5b-review': 'mod5', 'mod5t-test': 'mod5', 'mod5u-test': 'mod5',
   'mod4w-warmup': 'mod4', 'mod4-practice': 'mod4', 'mod4b-review': 'mod4', 'mod4t-test': 'mod4', 'mod4u-test': 'mod4',
   'mod3z-prewarmup': 'mod3', 'mod3w-warmup': 'mod3', 'mod3-practice': 'mod3', 'mod3a-review': 'mod3', 'mod3b-review': 'mod3', 'mod3t-test': 'mod3', 'mod3u-test': 'mod3',
@@ -5497,13 +5508,14 @@ const FORM_FAMILY_LABELS = {
   'ifi':           '🔍 SBAC Inferences (Info)',
   'pv2':           '🔢 SBAC Place Value',
   'lfi':           '🎧 SBAC Listening',
+  'il2':           '🔍 SBAC Inferences (Lit)',
   'mod5':          '🧮 Math Module 5 Review and Test',
   'mod4':          '🧮 Math Module 4 Review and Test',
   'mod3':          '🧮 Math Module 3 Review and Test',
   'mod2':          '🧮 Math Module 2 Review and Test',
   'mod1':          '🔢 Math Module 1 Review and Test',
   'rliab-review':  '📚 SBAC Read Literary',
-  'ilfiab-review': '🔍 SBAC Inferences (Lit)',
+  'ilfiab-review': '🔍 SBAC Inferences (Lit) (fall · Forms A–C)',
   'pvfiab-review': '🔢 SBAC Place Value (fall · Forms A–C)',
   'rounding':      '🎯 Rounding Review and Quiz - Mechanics Edition',
   'rounding2':     '🎯 Rounding Review and Quiz - Numberline Edition',
@@ -5514,7 +5526,7 @@ const FORM_FAMILY_LABELS = {
   'awoc':          'A World of Change Review and Test',
 };
 // Groups whose members are parts of one assignment (Vocabulary / Comprehension / Cloze), not forms
-const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'pv2': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
+const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'pv2': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'il2': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
 function familyNoun(fam, plural) {
   const n = FAMILY_NOUN[fam] || ['form', 'forms'];
   return plural ? n[1] : n[0];
@@ -5538,6 +5550,7 @@ function formLetterOf(game) {
   if (game === 'rliabw-review') return '0';   // Read Literary: Warm Up, then Form A → C
   if (game === 'ifr-review') return '1';      // Inferences (Info): Warm Up, the Review, then Test A, Test B
   if (game === 'lfr-review') return '1';      // Listening: the same order
+  if (game === 'ilr-review') return '1';      // Inferences (Literary): Warm Up, the Practice, then Test A, Test B
   if (game === 'pvr-review') return '1';      // Place Value (12/10): Warm Up, the Practice, then Test A, Test B
   const m = /^.+?([abc])-(review|test)$/.exec(game) || /Form ([ABC])/.exec(GAME_LABELS[game] || '');
   return m ? m[1].toUpperCase() : 'Z';
@@ -6356,6 +6369,78 @@ const LFI_STANDARDS = {
   'Supported conclusion':              'SL.4.2',
   'Purpose sentence':                  'SL.4.2',
   'Why people want to learn more':     'SL.4.2',
+};
+
+// ── SBAC FIAB · Make and Support Inferences (Literary), Grade 4, rebuilt (sbac-inferences-lit-fiab-review).
+// Four parts: Warm Up (ilw-warmup) · Practice (ilr-review) · Test A (ila-test) · Test B (ilb-test); 3 stories, 10 questions,
+// 16 points. Questions 2, 3, 4, 5, 9 and 10 have two parts (W02.A, W02.B). The Warm Up and the Practice have 2 takes with the
+// same skills by number: these labels are take 1 (a miss uses the row's own words). Built by the site's
+// tools/go-live/dashboard.py — run it again after the site's questions change. INFLIT_QUESTIONS = September's Forms A–C.
+const IL2_QUESTIONS = {
+  "W01":"(Evidence selection) [Moose Takes a Bath] Which detail from the passage best supports the conclusion that Moose does not like baths?",
+  "W02.A":"(Theme) [Moose Takes a Bath] Which sentence best describes the theme of the passage?",
+  "W02.B":"(Supporting detail) [Moose Takes a Bath] Which detail from the passage best supports your answer in part A?",
+  "W03.A":"(Author's craft) [Moose Takes a Bath] What did the author most likely mean by including quotation marks around the word \"swamp\"?",
+  "W03.B":"(Supporting detail) [Moose Takes a Bath] Which detail from the passage best supports your answer in part A?",
+  "W04.A":"(Character inference) [Moose Takes a Bath] Which of these inferences about Felix is supported by the passage?",
+  "W04.B":"(Supporting detail) [Moose Takes a Bath] Which sentence from the passage best supports your answer in part A?",
+  "W05.A":"(Feeling change) [The Yellow Umbrella] What inference can be made about Dmitri after Petra says she has noticed him on the bus?",
+  "W05.B":"(Supporting detail) [The Yellow Umbrella] Which sentence from the passage best supports your answer in part A?",
+  "W06":"(Evidence selection) [The Yellow Umbrella] Which detail from the passage best supports the idea that Petra is excited that Dmitri draws dragons?",
+  "W07":"(Main idea) [The Yellow Umbrella] Read the paragraph. What is the main idea of the paragraph?",
+  "W08":"(Evidence selection) [Why Mole Lives Under the Ground] The reader can infer that Mole has a hardworking nature. Which detail from the passage best supports this inference?",
+  "W09.A":"(Theme) [Why Mole Lives Under the Ground] Which sentence best describes the theme of the text?",
+  "W09.B":"(Supporting detail) [Why Mole Lives Under the Ground] Which sentence from the passage best supports your answer in part A?",
+  "W10.A":"(Drawing conclusions) [Why Mole Lives Under the Ground] Click on the statement that best provides a conclusion that can be drawn about Sparrow.",
+  "W10.B":"(Supporting detail) [Why Mole Lives Under the Ground] Click the sentence from the passage that best supports your answer in part A. Choose one answer.",
+  "R01":"(Evidence selection) [The Unbreakable Fort] Which detail from the passage best supports the conclusion that Silas is very sure of his plan?",
+  "R02.A":"(Theme) [The Unbreakable Fort] Which sentence best describes the theme of the passage?",
+  "R02.B":"(Supporting detail) [The Unbreakable Fort] Which detail from the passage best supports your answer in part A?",
+  "R03.A":"(Author's craft) [The Unbreakable Fort] What did the author most likely mean by including quotation marks around the word \"thrilled\"?",
+  "R03.B":"(Supporting detail) [The Unbreakable Fort] Which detail from the passage best supports your answer in part A?",
+  "R04.A":"(Character inference) [The Unbreakable Fort] Which of these inferences about Silas is supported by the passage?",
+  "R04.B":"(Supporting detail) [The Unbreakable Fort] Which sentence from the passage best supports your answer in part A?",
+  "R05.A":"(Feeling change) [The Man in the Gray Hat] What inference can be made about Bea after she talks with Lionel in the elevator?",
+  "R05.B":"(Supporting detail) [The Man in the Gray Hat] Which sentence from the passage best supports your answer in part A?",
+  "R06":"(Evidence selection) [The Man in the Gray Hat] Which detail from the passage best supports the idea that Lionel is happy about hearing Bea's song?",
+  "R07":"(Main idea) [The Man in the Gray Hat] Read the paragraph. What is the main idea of the paragraph?",
+  "R08":"(Evidence selection) [Why Snail Carries Her House] The reader can infer that Turtle has a lot of wisdom. Which detail from the passage best supports this inference?",
+  "R09.A":"(Theme) [Why Snail Carries Her House] Which sentence best describes the theme of the text?",
+  "R09.B":"(Supporting detail) [Why Snail Carries Her House] Which sentence from the passage best supports your answer in part A?",
+  "R10.A":"(Drawing conclusions) [Why Snail Carries Her House] Click on the statement that best provides a conclusion that can be drawn about Snail.",
+  "R10.B":"(Supporting detail) [Why Snail Carries Her House] Click the sentence from the passage that best supports your answer in part A. Choose one answer.",
+  "A01":"(Evidence selection) [The Kite Contest] Which detail from the passage best supports the conclusion that Imogen is not really angry with Rafael after the kite gets stuck in the tree?",
+  "A02.A":"(Theme) [The Kite Contest] Which sentence best describes the theme of the passage?",
+  "A02.B":"(Supporting detail) [The Kite Contest] Which detail from the passage best supports your answer in part A?",
+  "A03.A":"(Author's craft) [The Kite Contest] What did the author most likely mean by including quotation marks around the word \"help\"?",
+  "A03.B":"(Supporting detail) [The Kite Contest] Which detail from the passage best supports your answer in part A?",
+  "A04.A":"(Character inference) [The Kite Contest] Which of these inferences about Imogen is supported by the passage?",
+  "A04.B":"(Supporting detail) [The Kite Contest] Which sentence from the passage best supports your answer in part A?",
+  "A05.A":"(Feeling change) [The Squeaky Purple Bike] What inference can be made about Willa after she fixes Cyrus's bike?",
+  "A05.B":"(Supporting detail) [The Squeaky Purple Bike] Which sentence from the passage best supports your answer in part A?",
+  "A06":"(Evidence selection) [The Squeaky Purple Bike] Which detail from the passage best supports the idea that Cyrus is impressed by Willa's skill with bike chains?",
+  "A07":"(Main idea) [The Squeaky Purple Bike] Read the paragraph. What is the main idea of the paragraph?",
+  "A08":"(Evidence selection) [How Firefly Got His Light] The reader can infer that Firefly has an honest nature. Which detail from the passage best supports this inference?",
+  "A09.A":"(Theme) [How Firefly Got His Light] Which sentence best describes the theme of the text?",
+  "A09.B":"(Supporting detail) [How Firefly Got His Light] Which sentence from the passage best supports your answer in part A?",
+  "A10.A":"(Drawing conclusions) [How Firefly Got His Light] Click on the statement that best provides a conclusion that can be drawn about Lightning.",
+  "A10.B":"(Supporting detail) [How Firefly Got His Light] Click the sentence from the passage that best supports your answer in part A. Choose one answer.",
+  "B01":"(Evidence selection) [The Noodle Report] Which detail from the passage best supports the conclusion that Otis is not sure Juniper's plan will work?",
+  "B02.A":"(Theme) [The Noodle Report] Which sentence best describes the theme of the passage?",
+  "B02.B":"(Supporting detail) [The Noodle Report] Which detail from the passage best supports your answer in part A?",
+  "B03.A":"(Author's craft) [The Noodle Report] What did the author most likely mean by including quotation marks around the word \"simple\"?",
+  "B03.B":"(Supporting detail) [The Noodle Report] Which detail from the passage best supports your answer in part A?",
+  "B04.A":"(Character inference) [The Noodle Report] Which of these inferences about Juniper is supported by the passage?",
+  "B04.B":"(Supporting detail) [The Noodle Report] Which sentence from the passage best supports your answer in part A?",
+  "B05.A":"(Feeling change) [The Hornet Cheer] What inference can be made about Ezra after Della teaches him the cheer?",
+  "B05.B":"(Supporting detail) [The Hornet Cheer] Which sentence from the passage best supports your answer in part A?",
+  "B06":"(Evidence selection) [The Hornet Cheer] Which detail from the passage best supports the idea that Della is determined to help Ezra learn the cheer?",
+  "B07":"(Main idea) [The Hornet Cheer] Read the paragraph. What is the main idea of the paragraph?",
+  "B08":"(Evidence selection) [Why Porcupine Wears Quills] The reader can infer that Raccoon has a patient nature. Which detail from the passage best supports this inference?",
+  "B09.A":"(Theme) [Why Porcupine Wears Quills] Which sentence best describes the theme of the text?",
+  "B09.B":"(Supporting detail) [Why Porcupine Wears Quills] Which sentence from the passage best supports your answer in part A?",
+  "B10.A":"(Drawing conclusions) [Why Porcupine Wears Quills] Click on the statement that best provides a conclusion that can be drawn about Porcupine.",
+  "B10.B":"(Supporting detail) [Why Porcupine Wears Quills] Click the sentence from the passage that best supports your answer in part A. Choose one answer.",
 };
 
 // ── NBT BANK START (tools/dash_bank.js) ──
@@ -9122,6 +9207,10 @@ const SKILL_REPORTS = {
   'lfr-review': { bank: LFI_QUESTIONS, form: 'R', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
   'lfa-test':   { bank: LFI_QUESTIONS, form: 'A', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
   'lfb-test':   { bank: LFI_QUESTIONS, form: 'B', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
+  'ilw-warmup': { bank: IL2_QUESTIONS, form: 'W', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
+  'ilr-review': { bank: IL2_QUESTIONS, form: 'R', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
+  'ila-test': { bank: IL2_QUESTIONS, form: 'A', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
+  'ilb-test': { bank: IL2_QUESTIONS, form: 'B', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
   // Module 5 (11/19): the same letters as Module 4
   'mod5t-test':      { bank: MOD5_SKILL_BANK,   form: 'T', standards: MOD5_STANDARDS,   site: 'math-module-5' },
   'mod5u-test':      { bank: MOD5_SKILL_BANK,   form: 'U', standards: MOD5_STANDARDS,   site: 'math-module-5' },
@@ -9830,6 +9919,9 @@ const REVIEW_FILES = {
   'sbac-inferences-info-fiab-review': { file: form => `data/if2_${form.toLowerCase()}.js`, adapt: (box, form) => ifiForm(box, form) },
   // Listening FIAB (12/6): the same way (data/lf_w.js … lf_b.js, window.LF_<part> + LF_<part>_V); its talks are its passages
   'sbac-listening-fiab-review': { file: form => `data/lf_${form.toLowerCase()}.js`, adapt: (box, form) => lfiForm(box, form) },
+  // Inferences (Literary) FIAB rebuilt: data/il2_w.js … il2_b.js (window.IL2_<part> or its takes IL2_<part>_V). Its 'site' name ends
+  // in /data so September's Forms A–C, under the site's own name, keep loading data/form_a.js … form_c.js
+  'sbac-inferences-lit-fiab-review/data': { file: form => `il2_${form.toLowerCase()}.js`, adapt: (box, form) => il2Form(box, form) },
   // A World of Change Review + Test: all three parts in data/banks.js (answer = index into choices)
   'a-world-of-change-review':    { file: 'data/banks.js', adapt: box => awocBankItems(box) },
   'a-world-of-change-unit-test': { file: 'data/banks.js', adapt: box => awocBankItems(box) },
@@ -10305,6 +10397,8 @@ const SBAC4_LIVE = [
   { group: ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'], title: 'SBAC Inferences (Info)', questions: IFI_QUESTIONS },
   // Listening FIAB (12/6): the same rows
   { group: ['lfw-warmup', 'lfr-review', 'lfa-test', 'lfb-test'], title: 'SBAC Listening', questions: LFI_QUESTIONS },
+  // Inferences (Literary) FIAB rebuilt: the same rows
+  { group: ['ilw-warmup', 'ilr-review', 'ila-test', 'ilb-test'], title: 'SBAC Inferences (Lit)', questions: IL2_QUESTIONS },
 ];
 SBAC4_LIVE.forEach(cfg => {
   cfg.labels = Object.fromEntries(cfg.group.map(g => [g, cfg.title]));
@@ -10682,6 +10776,14 @@ function lfiForm(box, form) {
   const data = ifiPlain(lfiTalks(set));
   if (Array.isArray(takes)) data.versions = takes.map(t => ifiPlain(t.items));   // each take = its list of questions
   if (Array.isArray(takes)) data.versionPassages = takes.map(t => ifiPlain(lfiTalks(t).passages));   // 🔢 12/8: each take's own talks
+  return data;
+}
+// Inferences (Literary) FIAB rebuilt: 3 stories a part, the same shape as Inferences (Info)
+function il2Form(box, form) {
+  const takes = box['IL2_' + form + '_V'], set = box['IL2_' + form] || (takes && takes[0]);
+  if (!set) return null;
+  const data = ifiPlain(set);
+  if (Array.isArray(takes)) { data.versions = takes.map(t => ifiPlain(t.items)); data.versionPassages = takes.map(t => ifiPlain(t.passages || [])); }
   return data;
 }
 function reviewFormUrl(site, form) {
@@ -12381,6 +12483,10 @@ function getQuestionText(id) {
     'lfr-review': LFI_QUESTIONS,
     'lfa-test': LFI_QUESTIONS,
     'lfb-test': LFI_QUESTIONS,
+    'ilw-warmup': IL2_QUESTIONS,
+    'ilr-review': IL2_QUESTIONS,
+    'ila-test': IL2_QUESTIONS,
+    'ilb-test': IL2_QUESTIONS,
     'mod5t-test': MOD5_QUESTIONS,
     'mod5u-test': MOD5_QUESTIONS,
     'mod5b-review': MOD5_QUESTIONS,
@@ -12468,6 +12574,9 @@ const UNIT_GATES = [
   // opens Test A, Test B once Test A is finished. Its Review plays the Practice's part; names = the site's own part names.
   { warmUp: 'ifw-warmup', practiceA: 'ifr-review', tests: ['ifa-test', 'ifb-test'], cutoff: 70, eachTest: true,
     names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
+  // SBAC FIAB Inferences (Literary) rebuilt: the same walk; its second part is the Practice
+  { warmUp: 'ilw-warmup', practiceA: 'ilr-review', tests: ['ila-test', 'ilb-test'], cutoff: 70, eachTest: true,
+    names: { warmUp: 'Warm Up', practice: 'Practice', testA: 'Test A', testB: 'Test B' } },
   // SBAC FIAB Listening (12/6): the same walk and part names as Inferences (Info)
   { warmUp: 'lfw-warmup', practiceA: 'lfr-review', tests: ['lfa-test', 'lfb-test'], cutoff: 70, eachTest: true,
     names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
@@ -12586,7 +12695,7 @@ function eventsOf(sess) {
 // Each FINISHED try of these four parts also shows its score the real test's way (out of 10): on this dashboard only —
 // the site, the kids' screens and every pass mark stay as they are.
 // + Main Idea and Supporting Details (12/10: his 12/10 standard, every new SBAC practice site)
-function realWayGame(game) { return ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details', 'pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'].includes(game); }
+function realWayGame(game) { return ['ifw-warmup', 'ilw-warmup', 'ilr-review', 'ila-test', 'ilb-test', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details', 'pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'].includes(game); }
 // each site's hover note: Inferences (Info) has two-part questions; Place Value (12/10) has tables
 const REAL_WAY_TABLES = new Set(['pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test']);
 function realWayTip(game, short) {
@@ -12932,6 +13041,6 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo12-mis"></script>
+<script src="todo.js?v=todo12-mis-il2"></script>
 </body>
 </html>
