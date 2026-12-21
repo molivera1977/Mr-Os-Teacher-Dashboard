@@ -495,6 +495,10 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .owe-sub select{font:inherit;font-weight:800;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1px 4px;}
 .owe-summary{font-size:.78rem;font-weight:700;color:var(--muted);margin:0 0 8px;}
 .owe-key{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
+.lost-box{background:var(--retry);border:2px solid var(--retry-border);border-radius:16px;padding:12px 16px;margin-bottom:18px;color:var(--text);}   /* 📮 12/21 */
+.lost-title{font-weight:800;font-size:1rem;} .lost-sub{font-size:.82rem;font-weight:700;margin:2px 0 8px;}
+.lost-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 0 2px;font-size:.92rem;} .lost-when{color:var(--muted);font-weight:700;font-size:.8rem;}
+.lost-ok{font-weight:800;color:var(--complete-text);} .lost-bad{font-weight:800;color:var(--flagged-text);}
 .owe-list{display:flex;flex-direction:column;gap:6px;}
 .owe-row{display:grid;grid-template-columns:200px 64px 1fr;align-items:start;gap:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
 .owe-name{background:none;border:none;padding:0;font:inherit;font-weight:800;color:var(--accent);cursor:pointer;text-align:left;text-decoration:underline dotted;}
@@ -701,6 +705,9 @@ a.lab-link:hover b,a.lab-sname:hover,a.lab-chip:hover{text-decoration:underline;
           Auto-refresh every 30s
         </label>
       </div>
+
+      <!-- 📮 finished scores that did not save (12/21, lost.js): empty unless there is one -->
+      <div id="lostFinishes"></div>
 
       <!-- Stats row -->
       <div class="stats-row" id="overviewStats"></div>
@@ -2096,6 +2103,7 @@ async function refreshData() {
     if (gkAssignRows !== null) loadGkAssignments();       // 📌 the GK quizzes too (11/16)
     if (MULT_ON() && multAssignRows !== null) loadMultAssignments();   // 📌 and multiplication (12/3, mult.js)
     if (DIV_ON() && divAssignRows !== null) loadDivAssignments();       // 📌 and division (12/7, div.js)
+    if (typeof lostCheck === 'function') lostCheck();     // 📮 finished scores that did not save (12/21, lost.js)
   } catch(e) {
     document.getElementById('lastUpdated').textContent = '⚠️ Could not load data. Check connection.';
   } finally {
@@ -13272,5 +13280,7 @@ function formatTime(s) {
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
 <script src="todo.js?v=todo13-mm8"></script>
+<!-- 📮 finished scores that did not save (12/21) -->
+<script src="lost.js?v=3b2c4b53"></script>
 </body>
 </html>
