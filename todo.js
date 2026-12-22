@@ -21,7 +21,7 @@ HOME_SKIP.add(TODO_GAME);      // and off 🏡 Home Practice (its rows carry stu
 // The site a block's work is on (the To-Do List site's own keys, js/sites.js). First match wins.
 const TODO_SITE_RULES = [
   [/^mod8/, 'math-module-8'], [/^mod5/, 'math-module-5'], [/^mod4/, 'math-module-4'], [/^mod3/, 'math-module-3'], [/^mod2/, 'math-module-2'], [/^mod1/, 'math-module-1'],
-  [/^nbt/, 'sbac-base-ten'], [/^if[abrw]-/, 'sbac-inferences-info'],
+  [/^nbt/, 'sbac-base-ten'], [/^if[abrw]-/, 'sbac-inferences-info'], [/^ri[abrw]-/, 'sbac-read-informational'], [/^lf[abrw]-/, 'sbac-listening'],
   [/^aa-/, 'animal-adaptations'], [/^ds-/, 'dollars-and-sense'], [/^talent-/, 'the-talent-show'], [/^awoc-/, 'a-world-of-change'],
   [/^energymotion-/, 'science-energy-and-motion'], [/^startstop-/, 'science-starting-and-stopping'],
   [/^rounding2-/, 'rounding-numberline'], [/^rounding-/, 'rounding-mechanics'],

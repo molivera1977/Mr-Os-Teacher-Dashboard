@@ -1166,6 +1166,7 @@ const GAME_ORDER = [
   'talent-review-vocab', 'talent-review-comp', 'talent-review-cloze',
   'energymotion-lesson',
   'lfa-test', 'lfb-test', 'lfr-review', 'lfw-warmup',
+  'ria-test', 'rib-test', 'rir-review', 'riw-warmup',
   'ila-test', 'ilb-test', 'ilr-review', 'ilw-warmup',
   'ifa-test', 'ifb-test', 'ifr-review', 'ifw-warmup',
   'pva-test', 'pvb-test', 'pvr-review', 'pvw-warmup',
@@ -1201,7 +1202,7 @@ const LAST_YEAR_GAMES = [
 ];
 
 // Game keys that have been retired — hide them even if sheet data still exists
-const HIDDEN_GAMES = new Set(['startstop_written', 'awoc_test_written', 'talent_test_written', 'ds_test_written', 'ag_test_written', 'aa_test_written', 'mod16review', 'mod16_a', 'mod16_b', 'mod16_c', 'djt_comp_written', 'wwrt_comp_written', 'mod16-test-written', 'rad_quiz1_written', 'rliabw_written', 'rliaba_written', 'rliabb_written', 'rliabc_written', 'mod1a_test_written', 'mod1b_test_written', 'mod1c_test_written', ...LAST_YEAR_GAMES,
+const HIDDEN_GAMES = new Set(['startstop_written', 'awoc_test_written', 'talent_test_written', 'ds_test_written', 'ag_test_written', 'aa_test_written', 'mod16review', 'mod16_a', 'mod16_b', 'mod16_c', 'djt_comp_written', 'wwrt_comp_written', 'mod16-test-written', 'rad_quiz1_written', 'rliabw_written', 'rliaba_written', 'rliabb_written', 'rliabc_written', 'riw_written', 'rir_written', 'ria_written', 'rib_written', 'mod1a_test_written', 'mod1b_test_written', 'mod1c_test_written', ...LAST_YEAR_GAMES,
   // Fact practice is open-ended (no max score) — it has its own 🧮 Fact Fluency tab instead
   'facts-review', 'facts-tens', 'facts-addsub', 'facts-second',
   // 📌 assignments for the fact sites — shown in the Assign box on that tab
@@ -1232,6 +1233,10 @@ const WRITTEN_GAME_MAP = {
   'rliaba-review': 'rliaba_written',
   'rliabb-review': 'rliabb_written',
   'rliabc-review': 'rliabc_written',
+  'riw-warmup': 'riw_written',
+  'rir-review': 'rir_written',
+  'ria-test': 'ria_written',
+  'rib-test': 'rib_written',
   rad_quiz1:      'rad_quiz1_written',
   wwrt_comp:      'wwrt_comp_written',
   djt_comp:       'djt_comp_written',
@@ -1252,6 +1257,10 @@ const WRITTEN_PROMPT_LABELS = {
   'rliaba-review': ["What can you infer about the relationship between Lena and her sister Noor? Use details from the passage to support your answer."],
   'rliabb-review': ["What can you infer about the relationship between Kenji and his sister Mika? Use details from the passage to support your answer."],
   'rliabc-review': ["What can you infer about the relationship between Nia and her brother Andre? Use details from the passage to support your answer."],
+  'riw-warmup': ["13. What is the main idea of the passage? Use details from the passage to support your answer."],
+  'rir-review': ["13. What is the main idea of the passage? Use details from the passage to support your answer."],
+  'ria-test': ["13. What is the main idea of the passage? Use details from the passage to support your answer."],
+  'rib-test': ["13. What is the main idea of the passage? Use details from the passage to support your answer."],
   rad_quiz1:    ['Why is it important to listen to your teacher?', 'Why did Deshawn want to plant sunflowers?', 'What problem did the garden have in June, and how did the class solve it?'],
   wwrt_comp:    ['Extended Response','Evidence-Based Response','Argument / Opinion'],
   djt_comp:     ['Extended Response','Evidence-Based Response','Argument / Opinion'],
@@ -1423,6 +1432,10 @@ const GAME_LABELS = {
   'lfr-review': '📘 SBAC Listening — Review',
   'lfa-test':   '📝 SBAC Listening — Test A',
   'lfb-test':   '📝 SBAC Listening — Test B',
+  'riw-warmup': '🔥 SBAC Read Informational — Warm Up',
+  'rir-review': '🌱 SBAC Read Informational — Practice',
+  'ria-test': '📝 SBAC Read Informational — Test A',
+  'rib-test': '📝 SBAC Read Informational — Test B',
   'ilw-warmup': '🔥 SBAC Inferences (Lit) — Warm Up',
   'ilr-review': '🌱 SBAC Inferences (Lit) — Practice',
   'ila-test': '📝 SBAC Inferences (Lit) — Test A',
@@ -1581,6 +1594,11 @@ const MAX_SCORES = {
   'lfr-review': 16,
   'lfa-test': 16,
   'lfb-test': 16,
+  // Read Informational IAB: 15 points — 2 two-part questions worth 2 + 11 worth 1; the written answer is scored by Mr. O
+  'riw-warmup': 15,
+  'rir-review': 15,
+  'ria-test': 15,
+  'rib-test': 15,
   // Inferences (Literary) FIAB rebuilt: 16 points — 6 two-part questions worth 2 + 4 worth 1
   'ilw-warmup': 16,
   'ilr-review': 16,
@@ -5515,6 +5533,7 @@ const FORM_FAMILY_EXTRA = { 'rounding-practice-a': 'rounding', 'rounding-practic
   'ifw-warmup': 'ifi', 'ifr-review': 'ifi', 'ifa-test': 'ifi', 'ifb-test': 'ifi',   // Inferences (Info) FIAB, 4 parts (11/30)
   'pvw-warmup': 'pv2', 'pvr-review': 'pv2', 'pva-test': 'pv2', 'pvb-test': 'pv2',   // Place Value FIAB rebuilt, 4 parts (12/10)
   'lfw-warmup': 'lfi', 'lfr-review': 'lfi', 'lfa-test': 'lfi', 'lfb-test': 'lfi',   // Listening FIAB, 4 parts (12/6)
+  'riw-warmup': 'rii', 'rir-review': 'rii', 'ria-test': 'rii', 'rib-test': 'rii',   // Read Informational IAB, 4 parts
   'ilw-warmup': 'il2', 'ilr-review': 'il2', 'ila-test': 'il2', 'ilb-test': 'il2',   // Inferences (Literary) FIAB rebuilt, 4 parts
   'mod8w-warmup': 'mod8', 'mod8-practice': 'mod8', 'mod8b-review': 'mod8', 'mod8t-test': 'mod8', 'mod8u-test': 'mod8',
   'mod5w-warmup': 'mod5', 'mod5-practice': 'mod5', 'mod5b-review': 'mod5', 'mod5t-test': 'mod5', 'mod5u-test': 'mod5',
@@ -5528,6 +5547,7 @@ const FORM_FAMILY_LABELS = {
   'ifi':           '🔍 SBAC Inferences (Info)',
   'pv2':           '🔢 SBAC Place Value',
   'lfi':           '🎧 SBAC Listening',
+  'rii':           '📰 SBAC Read Informational',
   'il2':           '🔍 SBAC Inferences (Lit)',
   'mod8':          '🧮 Math Module 8 Review and Test',
   'mod5':          '🧮 Math Module 5 Review and Test',
@@ -5547,7 +5567,7 @@ const FORM_FAMILY_LABELS = {
   'awoc':          'A World of Change Review and Test',
 };
 // Groups whose members are parts of one assignment (Vocabulary / Comprehension / Cloze), not forms
-const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'pv2': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'il2': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod8': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
+const FAMILY_NOUN = { 'ag': ['part', 'parts'], 'aa': ['part', 'parts'], 'nbt': ['part', 'parts'], 'pv2': ['part', 'parts'], 'ifi': ['part', 'parts'], 'lfi': ['part', 'parts'], 'rii': ['part', 'parts'], 'il2': ['part', 'parts'], 'ds': ['part', 'parts'], 'talent': ['part', 'parts'], 'awoc': ['part', 'parts'], 'mod8': ['part', 'parts'], 'mod5': ['part', 'parts'], 'mod4': ['part', 'parts'], 'mod3': ['part', 'parts'], 'mod2': ['part', 'parts'], 'mod1': ['part', 'parts'] };
 function familyNoun(fam, plural) {
   const n = FAMILY_NOUN[fam] || ['form', 'forms'];
   return plural ? n[1] : n[0];
@@ -5571,6 +5591,7 @@ function formLetterOf(game) {
   if (game === 'rliabw-review') return '0';   // Read Literary: Warm Up, then Form A → C
   if (game === 'ifr-review') return '1';      // Inferences (Info): Warm Up, the Review, then Test A, Test B
   if (game === 'lfr-review') return '1';      // Listening: the same order
+  if (game === 'rir-review') return '1';      // Read Informational: Warm Up, the Practice, then Test A, Test B
   if (game === 'ilr-review') return '1';      // Inferences (Literary): Warm Up, the Practice, then Test A, Test B
   if (game === 'pvr-review') return '1';      // Place Value (12/10): Warm Up, the Practice, then Test A, Test B
   const m = /^.+?([abc])-(review|test)$/.exec(game) || /Form ([ABC])/.exec(GAME_LABELS[game] || '');
@@ -6462,6 +6483,91 @@ const IL2_QUESTIONS = {
   "B09.B":"(Supporting detail) [Why Porcupine Wears Quills] Which sentence from the passage best supports your answer in part A?",
   "B10.A":"(Drawing conclusions) [Why Porcupine Wears Quills] Click on the statement that best provides a conclusion that can be drawn about Porcupine.",
   "B10.B":"(Supporting detail) [Why Porcupine Wears Quills] Click the sentence from the passage that best supports your answer in part A. Choose one answer.",
+};
+
+// ── SBAC IAB · Read Informational Texts, Grade 4 (sbac-read-informational-iab-review).
+// Four parts: Warm Up (riw-warmup) · Practice (rir-review) · Test A (ria-test) · Test B (rib-test); 3 passages, 14 questions,
+// 15 points. Q5 and Q14 are two-part (W05.A, W05.B); Q13 is written (its own *_written tab, scored by Mr. O, not in this
+// list). The Warm Up and the Practice have 2 takes with the same skills by number: these labels are take 1 (a miss uses the
+// row's own words). Built by the site's tools/go-live/dashboard.py — run it again after the site's questions change.
+const RII_QUESTIONS = {
+  "W01":"(What a phrase means) [Roberto Clemente Shares His Gifts] Read the sentence from the section Giving Back. What does the phrase went the extra mile most likely mean?",
+  "W02":"(Why a newspaper story) [Roberto Clemente Shares His Gifts] The author wrote the passage as a newspaper story. What is the most likely reason the author wrote the passage this way?",
+  "W03":"(Why time order) [Roberto Clemente Shares His Gifts] The passage tells the story of Roberto Clemente in the order in which the events happened. What is the most likely reason the author wrote the passage this way?",
+  "W04":"(What a simile means) [Roberto Clemente Shares His Gifts] Read the sentence from the passage. Why did the author use the phrase \"like a big umbrella on a rainy day\" to describe Clemente? Pick three choices.",
+  "W05.A":"(Author's main message) [Roberto Clemente Shares His Gifts] Which sentence best describes the author's main message in the passage?",
+  "W05.B":"(Proof for the message) [Roberto Clemente Shares His Gifts] Which two sentences from the passage best support your answer in part A?",
+  "W06":"(What a word means) [A Sprinkle of Spots] Read the sentence from the passage. What does the word emerge most likely mean?",
+  "W07":"(What authors' words show) [A Sprinkle of Spots] Read the sentence from the passage. What does the phrase \"tip our hats\" suggest about the authors of the passage?",
+  "W08":"(Why cause and effect) [A Sprinkle of Spots] The author used cause and effect in this passage. What is the most likely reason the author wrote the passage this way?",
+  "W09":"(Proof for an idea) [A Sprinkle of Spots] Pick the three sentences from the passage that best support the conclusion that the sun has a lot to do with freckles.",
+  "W10":"(Dictionary meaning) [Shoes] First, read the dictionary definition. Then, read the directions that follow. Click on the word in the paragraph that most closely matches the definition.",
+  "W11":"(Proof for an idea) [Shoes] Select three sentences from the passage that best support the conclusion that some shoes helped people on wet ground.",
+  "W12":"(What a section adds) [Shoes] How does the author's use of the section \"Saved by Sheep\" add to the passage? Select the three choices that are correct.",
+  "W14.A":"(Making an inference) [Shoes] Choose the inference that is supported by evidence in the text.",
+  "W14.B":"(Proof for the inference) [Shoes] Choose the sentence from the passage that best supports your answer in part A.",
+  "R01":"(What a phrase means) [Gertrude Ederle Keeps On Swimming] Read the sentence from the section Trying Again. What does the phrase throw in the towel most likely mean?",
+  "R02":"(Why a newspaper story) [Gertrude Ederle Keeps On Swimming] The author wrote the passage as a newspaper story. What is the most likely reason the author wrote the passage this way?",
+  "R03":"(Why time order) [Gertrude Ederle Keeps On Swimming] The passage tells the story of Gertrude Ederle in the order in which the events happened. What is the most likely reason the author wrote the passage this way?",
+  "R04":"(What a simile means) [Gertrude Ederle Keeps On Swimming] Read the sentence from the passage. Why did the author use the phrase \"as steady as a ticking clock\" to describe Ederle? Pick three choices.",
+  "R05.A":"(Author's main message) [Gertrude Ederle Keeps On Swimming] Which sentence best describes the author's main message in the passage?",
+  "R05.B":"(Proof for the message) [Gertrude Ederle Keeps On Swimming] Which two sentences from the passage best support your answer in part A?",
+  "R06":"(What a word means) [The Bone That Isn't] Read the sentence from the passage. What does the word cushion most likely mean?",
+  "R07":"(What authors' words show) [The Bone That Isn't] Read the sentence from the passage. What does the phrase \"still scratching our heads\" suggest about the authors of the passage?",
+  "R08":"(Why cause and effect) [The Bone That Isn't] The author used cause and effect in this passage. What is the most likely reason the author wrote the passage this way?",
+  "R09":"(Proof for an idea) [The Bone That Isn't] Pick the three sentences from the passage that best support the conclusion that the ulnar nerve is useful to people.",
+  "R10":"(Dictionary meaning) [Vanilla] First, read the dictionary definition. Then, read the directions that follow. Click on the word in the paragraph that most closely matches the definition.",
+  "R11":"(Proof for an idea) [Vanilla] Select three sentences from the passage that best support the conclusion that people must wait a long time to get vanilla.",
+  "R12":"(What a section adds) [Vanilla] How does the author's use of the section \"First in the Forests of Mexico\" add to the passage? Select the three choices that are correct.",
+  "R14.A":"(Making an inference) [Vanilla] Choose the inference that is supported by evidence in the text.",
+  "R14.B":"(Proof for the inference) [Vanilla] Choose the sentence from the passage that best supports your answer in part A.",
+  "A01":"(What a phrase means) [Igor Sikorsky Goes Straight Up] Read the sentence from the section First Machines. What does the phrase put his helicopter idea on the shelf most likely mean?",
+  "A02":"(Why a newspaper story) [Igor Sikorsky Goes Straight Up] The author wrote the passage as a newspaper story. What is the most likely reason the author wrote the passage this way?",
+  "A03":"(Why time order) [Igor Sikorsky Goes Straight Up] The passage tells the story of Igor Sikorsky in the order in which the events happened. What is the most likely reason the author wrote the passage this way?",
+  "A04":"(What a simile means) [Igor Sikorsky Goes Straight Up] Read the sentence from the passage. Why did the author use the phrase \"like a detective with one unsolved case\" to describe Sikorsky? Pick three choices.",
+  "A05.A":"(Author's main message) [Igor Sikorsky Goes Straight Up] Which sentence best describes the author's main message in the passage?",
+  "A05.B":"(Proof for the message) [Igor Sikorsky Goes Straight Up] Which two sentences from the passage best support your answer in part A?",
+  "A06":"(What a word means) [When Snow Cones Fight Back] Read the sentence from the passage. What does the word subsides most likely mean?",
+  "A07":"(What authors' words show) [When Snow Cones Fight Back] Read the sentence from the passage. What does the phrase \"all ears\" suggest about the authors of the passage?",
+  "A08":"(Why cause and effect) [When Snow Cones Fight Back] The author used cause and effect in this passage. What is the most likely reason the author wrote the passage this way?",
+  "A09":"(Proof for an idea) [When Snow Cones Fight Back] Pick the three sentences from the passage that best support the conclusion that eating something cold too fast can bring on brain freeze.",
+  "A10":"(Dictionary meaning) [Paper] First, read the dictionary definition. Then, read the directions that follow. Click on the word in the paragraph that most closely matches the definition.",
+  "A11":"(Proof for an idea) [Paper] Select three sentences from the passage that best support the conclusion that people have often made paper out of things they no longer needed.",
+  "A12":"(What a section adds) [Paper] How does the author's use of the section \"Hold It Up to the Light\" add to the passage? Select the three choices that are correct.",
+  "A14.A":"(Making an inference) [Paper] Choose the inference that is supported by evidence in the text.",
+  "A14.B":"(Proof for the inference) [Paper] Choose the sentence from the passage that best supports your answer in part A.",
+  "B01":"(What a phrase means) [Dr. Susan La Flesche Picotte's Hospital] Read the sentence from the section Day and Night. What does the phrase wore many hats most likely mean?",
+  "B02":"(Why a newspaper story) [Dr. Susan La Flesche Picotte's Hospital] The author wrote the passage as a newspaper story. What is the most likely reason the author wrote the passage this way?",
+  "B03":"(Why time order) [Dr. Susan La Flesche Picotte's Hospital] The passage tells the story of Susan La Flesche Picotte in the order in which the events happened. What is the most likely reason the author wrote the passage this way?",
+  "B04":"(What a simile means) [Dr. Susan La Flesche Picotte's Hospital] Read the sentence from the passage. Why did the author use the phrase \"like a porch light that never went out\" to describe Picotte? Pick three choices.",
+  "B05.A":"(Author's main message) [Dr. Susan La Flesche Picotte's Hospital] Which sentence best describes the author's main message in the passage?",
+  "B05.B":"(Proof for the message) [Dr. Susan La Flesche Picotte's Hospital] Which two sentences from the passage best support your answer in part A?",
+  "B06":"(What a word means) [The Song That Won't Quit] Read the sentence from the passage. What does the word linger most likely mean?",
+  "B07":"(What authors' words show) [The Song That Won't Quit] Read the sentence from the passage. What does the phrase \"our hearts go out to you\" suggest about the authors of the passage?",
+  "B08":"(Why cause and effect) [The Song That Won't Quit] The author used cause and effect in this passage. What is the most likely reason the author wrote the passage this way?",
+  "B09":"(Proof for an idea) [The Song That Won't Quit] Pick the three sentences from the passage that best support the conclusion that your brain can play music when there is no real music to hear.",
+  "B10":"(Dictionary meaning) [Rubber] First, read the dictionary definition. Then, read the directions that follow. Click on the word in the paragraph that most closely matches the definition.",
+  "B11":"(Proof for an idea) [Rubber] Select three sentences from the passage that best support the conclusion that weather caused trouble for early rubber goods.",
+  "B12":"(What a section adds) [Rubber] How does the author's use of the section \"What's in a Name?\" add to the passage? Select the three choices that are correct.",
+  "B14.A":"(Making an inference) [Rubber] Choose the inference that is supported by evidence in the text.",
+  "B14.B":"(Proof for the inference) [Rubber] Choose the sentence from the passage that best supports your answer in part A.",
+};
+// Skill → grade-4 standard: the state's own code for each question of this test
+const RII_STANDARDS = {
+  "What a phrase means": "RI.4.4",
+  "Why a newspaper story": "RI.4.5",
+  "Why time order": "RI.4.5",
+  "What a simile means": "L.4.5",
+  "Author's main message": "RI.4.2",
+  "Proof for the message": "RI.4.2",
+  "What a word means": "RI.4.4",
+  "What authors' words show": "L.4.5",
+  "Why cause and effect": "RI.4.5",
+  "Proof for an idea": "RI.4.1",
+  "Dictionary meaning": "RI.4.4",
+  "What a section adds": "RI.4.3",
+  "Making an inference": "RI.4.3",
+  "Proof for the inference": "RI.4.3",
 };
 
 // ── NBT BANK START (tools/dash_bank.js) ──
@@ -9203,8 +9309,12 @@ const STANDARD_NAMES = {
   'RL.4.7': 'Connect the text of a story to its pictures and visuals',
   'RI.4.1': 'Refer to details & examples when explaining what an informational text says and when drawing inferences',
   'RI.4.2': 'Determine the main idea of an informational text; explain how key details support it',
+  'RI.4.3': 'Explain events, ideas or steps in an informational text: what happened and why',
+  'RI.4.4': 'Find the meaning of words and phrases in an informational text',
+  'RI.4.5': 'Describe how a text is built (time order, cause and effect, and so on)',
   'RI.4.7': 'Interpret information shown visually (graphs, headings, captions) and explain how it helps the text',
   'L.4.4a': 'Use context (the rest of the sentence) as a clue to the meaning of a word',
+  'L.4.5': 'Understand figurative language (similes, sayings) and shades of meaning',
   'L.4.6':  'Know and use grade-level academic & science words',
   '4.NBT.1': 'A digit is 10× the same digit one place to its right',
   '4.NBT.2': 'Read, write & compare multi-digit numbers',
@@ -9431,6 +9541,10 @@ const SKILL_REPORTS = {
   'lfr-review': { bank: LFI_QUESTIONS, form: 'R', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
   'lfa-test':   { bank: LFI_QUESTIONS, form: 'A', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
   'lfb-test':   { bank: LFI_QUESTIONS, form: 'B', standards: LFI_STANDARDS, site: 'sbac-listening-fiab-review' },
+  'riw-warmup': { bank: RII_QUESTIONS, form: 'W', standards: RII_STANDARDS, site: 'sbac-read-informational-iab-review' },
+  'rir-review': { bank: RII_QUESTIONS, form: 'R', standards: RII_STANDARDS, site: 'sbac-read-informational-iab-review' },
+  'ria-test': { bank: RII_QUESTIONS, form: 'A', standards: RII_STANDARDS, site: 'sbac-read-informational-iab-review' },
+  'rib-test': { bank: RII_QUESTIONS, form: 'B', standards: RII_STANDARDS, site: 'sbac-read-informational-iab-review' },
   'ilw-warmup': { bank: IL2_QUESTIONS, form: 'W', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
   'ilr-review': { bank: IL2_QUESTIONS, form: 'R', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
   'ila-test': { bank: IL2_QUESTIONS, form: 'A', standards: INFLIT_STANDARDS, site: 'sbac-inferences-lit-fiab-review/data' },
@@ -10148,6 +10262,8 @@ const REVIEW_FILES = {
   'sbac-inferences-info-fiab-review': { file: form => `data/if2_${form.toLowerCase()}.js`, adapt: (box, form) => ifiForm(box, form) },
   // Listening FIAB (12/6): the same way (data/lf_w.js … lf_b.js, window.LF_<part> + LF_<part>_V); its talks are its passages
   'sbac-listening-fiab-review': { file: form => `data/lf_${form.toLowerCase()}.js`, adapt: (box, form) => lfiForm(box, form) },
+  // Read Informational IAB: the same way (data/ri_w.js … ri_b.js, window.RI_<part> or its takes RI_<part>_V)
+  'sbac-read-informational-iab-review': { file: form => `data/ri_${form.toLowerCase()}.js`, adapt: (box, form) => riiForm(box, form) },
   // Inferences (Literary) FIAB rebuilt: data/il2_w.js … il2_b.js (window.IL2_<part> or its takes IL2_<part>_V). Its 'site' name ends
   // in /data so September's Forms A–C, under the site's own name, keep loading data/form_a.js … form_c.js
   'sbac-inferences-lit-fiab-review/data': { file: form => `il2_${form.toLowerCase()}.js`, adapt: (box, form) => il2Form(box, form) },
@@ -10626,6 +10742,8 @@ const SBAC4_LIVE = [
   { group: ['ifw-warmup', 'ifr-review', 'ifa-test', 'ifb-test'], title: 'SBAC Inferences (Info)', questions: IFI_QUESTIONS },
   // Listening FIAB (12/6): the same rows
   { group: ['lfw-warmup', 'lfr-review', 'lfa-test', 'lfb-test'], title: 'SBAC Listening', questions: LFI_QUESTIONS },
+  // Read Informational IAB: the same rows
+  { group: ['riw-warmup', 'rir-review', 'ria-test', 'rib-test'], title: 'SBAC Read Informational', questions: RII_QUESTIONS },
   // Inferences (Literary) FIAB rebuilt: the same rows
   { group: ['ilw-warmup', 'ilr-review', 'ila-test', 'ilb-test'], title: 'SBAC Inferences (Lit)', questions: IL2_QUESTIONS },
 ];
@@ -11018,6 +11136,16 @@ function il2Form(box, form) {
   if (Array.isArray(takes)) { data.versions = takes.map(t => ifiPlain(t.items)); data.versionPassages = takes.map(t => ifiPlain(t.passages || [])); }
   return data;
 }
+// Read Informational IAB: 3 passages a part; its words' __underline__ marks are taken out with the * marks
+const riiPlain = v => typeof v === 'string' ? ifiPlain(v).replace(/__/g, '') : Array.isArray(v) ? v.map(riiPlain)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [riiPlain(k), riiPlain(x)])) : v;
+function riiForm(box, form) {
+  const takes = box['RI_' + form + '_V'], set = box['RI_' + form] || (takes && takes[0]);
+  if (!set) return null;
+  const data = riiPlain(set);
+  if (Array.isArray(takes)) { data.versions = takes.map(t => riiPlain(t.items)); data.versionPassages = takes.map(t => riiPlain(t.passages || [])); }
+  return data;
+}
 function reviewFormUrl(site, form) {
   const custom = REVIEW_FILES[site];
   const file = custom ? (typeof custom.file === 'function' ? custom.file(form) : custom.file) : `data/form_${form.toLowerCase()}.js`;
@@ -11056,6 +11184,7 @@ function findReviewElement(data, id) {
   const item = items.find(q => q.id === base);
   if (!item) return null;
   const passage = data.passages && item.p != null ? data.passages[item.p] : null;
+  if (item.type === 'ebsr' && sub === 'B' && Array.isArray(item.partB.answers)) return { kind: 'multi', el: item.partB, passage };
   if (item.type === 'ebsr' && sub) return { kind: 'mc', el: sub === 'A' ? item.partA : item.partB, passage };
   if (item.type === 'grid' && sub) return { kind: 'grid', el: item.rows[Number(sub) - 1], item, passage };
   // choose-N and hot-text: several right answers in `answers`; picks save as "X / Y"
@@ -12715,6 +12844,10 @@ function getQuestionText(id) {
     'lfr-review': LFI_QUESTIONS,
     'lfa-test': LFI_QUESTIONS,
     'lfb-test': LFI_QUESTIONS,
+    'riw-warmup': RII_QUESTIONS,
+    'rir-review': RII_QUESTIONS,
+    'ria-test': RII_QUESTIONS,
+    'rib-test': RII_QUESTIONS,
     'ilw-warmup': IL2_QUESTIONS,
     'ilr-review': IL2_QUESTIONS,
     'ila-test': IL2_QUESTIONS,
@@ -12813,6 +12946,9 @@ const UNIT_GATES = [
     names: { warmUp: 'Warm Up', practice: 'Review', testA: 'Test A', testB: 'Test B' } },
   // SBAC FIAB Inferences (Literary) rebuilt: the same walk; its second part is the Practice
   { warmUp: 'ilw-warmup', practiceA: 'ilr-review', tests: ['ila-test', 'ilb-test'], cutoff: 70, eachTest: true,
+    names: { warmUp: 'Warm Up', practice: 'Practice', testA: 'Test A', testB: 'Test B' } },
+  // SBAC IAB Read Informational: the same walk; its second part is the Practice
+  { warmUp: 'riw-warmup', practiceA: 'rir-review', tests: ['ria-test', 'rib-test'], cutoff: 70, eachTest: true,
     names: { warmUp: 'Warm Up', practice: 'Practice', testA: 'Test A', testB: 'Test B' } },
   // SBAC FIAB Listening (12/6): the same walk and part names as Inferences (Info)
   { warmUp: 'lfw-warmup', practiceA: 'lfr-review', tests: ['lfa-test', 'lfb-test'], cutoff: 70, eachTest: true,
@@ -12933,7 +13069,7 @@ function eventsOf(sess) {
 // Each FINISHED try of these four parts also shows its score the real test's way (out of 10): on this dashboard only —
 // the site, the kids' screens and every pass mark stay as they are.
 // + Main Idea and Supporting Details (12/10: his 12/10 standard, every new SBAC practice site)
-function realWayGame(game) { return ['ifw-warmup', 'ilw-warmup', 'ilr-review', 'ila-test', 'ilb-test', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details', 'pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'].includes(game); }
+function realWayGame(game) { return ['ifw-warmup', 'riw-warmup', 'rir-review', 'ria-test', 'rib-test', 'ilw-warmup', 'ilr-review', 'ila-test', 'ilb-test', 'ifr-review', 'ifa-test', 'ifb-test', 'main-idea-and-supporting-details', 'pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test'].includes(game); }
 // each site's hover note: Inferences (Info) has two-part questions; Place Value (12/10) has tables
 const REAL_WAY_TABLES = new Set(['pvw-warmup', 'pvr-review', 'pva-test', 'pvb-test']);
 function realWayTip(game, short) {
@@ -13279,7 +13415,7 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo13-mm8"></script>
+<script src="todo.js?v=todo13-rii"></script>
 <!-- 📮 finished scores that did not save (12/21) -->
 <script src="lost.js?v=3b2c4b53"></script>
 </body>
