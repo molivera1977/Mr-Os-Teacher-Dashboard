@@ -22,6 +22,7 @@ HOME_SKIP.add(TODO_GAME);      // and off 🏡 Home Practice (its rows carry stu
 const TODO_SITE_RULES = [
   [/^mod8/, 'math-module-8'], [/^mod5/, 'math-module-5'], [/^mod4/, 'math-module-4'], [/^mod3/, 'math-module-3'], [/^mod2/, 'math-module-2'], [/^mod1/, 'math-module-1'],
   [/^nbt/, 'sbac-base-ten'], [/^if[abrw]-/, 'sbac-inferences-info'], [/^ri[abrw]-/, 'sbac-read-informational'], [/^lf[abrw]-/, 'sbac-listening'],
+  [/^ag-/, 'the-ant-and-the-grasshopper'], [/^lab-/, 'the-lab'], [/^qps-/, 'qps-literacy-hub'],   // 12/23: it was "Another site" on 7 lists
   [/^aa-/, 'animal-adaptations'], [/^ds-/, 'dollars-and-sense'], [/^talent-/, 'the-talent-show'], [/^awoc-/, 'a-world-of-change'],
   [/^energymotion-/, 'science-energy-and-motion'], [/^startstop-/, 'science-starting-and-stopping'],
   [/^rounding2-/, 'rounding-numberline'], [/^rounding-/, 'rounding-mechanics'],
@@ -29,6 +30,8 @@ const TODO_SITE_RULES = [
   [/^ilfiab/, 'sbac-inferences-lit'], [/^il[abrw]-/, 'sbac-inferences-lit'], [/^pvfiab/, 'sbac-place-value'], [/^pv[abrw]-/, 'sbac-place-value'], [/^rad-practice-/, 'rad-practice'],   // found by the 12/4 dry run
   [/^vocab-/, 'vocab-practice'], [/^atq-/, 'after-the-qps'],
 ];
+// 12/23: a saved order can still hold a site's old 'portal:<game>' key, from before it had a rule above: that is the site
+const todoSiteKey = k => { const m = /^portal:(.+)$/.exec(k), rule = m && TODO_SITE_RULES.find(([re]) => re.test(m[1])); return rule ? rule[1] : k; };
 // A test (12/4, Marcos: "the one thing I want grayed out are tests and SBAC practices. Everything else can be done from
 // home"): a game whose key is a test's (mod5t-test, nbta-test, ifa-test, ds-test-vocab, mod1a-test …). An item whose words
 // are all about a test is sent with test: true; the kids' site grays it out away from school (SBAC by its site).
@@ -39,6 +42,7 @@ function todoSiteOf(b) {
   if (b.mult) return 'multi-digit-multiplication';
   if (b.div) return 'multi-digit-division';   // 12/9: ➗ the 📌 division assignments, as on Who Owes What
   if (b.arena) return 'ixl-arena';
+  if (b.ixlt) return 'ixl-teacher';   // 📌 12/23
   if (b.gk) return 'gk-hub';
   const g = b.game || b.members[0] || '';
   // 12/8: Find The Proof uses Inference Practice's level code (it is in INFP_GAMES), but it is its own site
@@ -141,6 +145,11 @@ function todoWords(b, o, name, ctx) {
     const owed = oweArenaOwed(name);
     return { lines: owed.map(([k]) => `Go to the Arena for ${OWE_ARENA_SUBJECT[k]}.`), note: 'Sign in to IXL. Click Assessment. Then click Step into the arena.', state: oweArenaState(owed) };
   }
+  // 📌 IXL: From Your Teacher: a line per subject with a lesson still open (no number: it changes the moment one is finished)
+  if (b.ixlt) {
+    const owed = oweIxltOwed(name);
+    return { lines: owed.map(([k]) => `Work on your ${OWE_ARENA_SUBJECT[k]} lessons.`), note: 'Sign in to IXL. Click From your teacher.', state: oweIxltState(owed) };
+  }
   if (b.gk) {
     const open = gkAssignItemsOf(name).filter(a => !a.done);
     return { lines: todoMore(open.map(a => todoQuiz(a.subject)), 3), note: '', state: open.some(gkStartedSince) ? 'working' : 'none' };
@@ -180,8 +189,8 @@ function todoLists() {
       if (!o || oweCleared(b, name, o, clears)) return;   // 12/9: ✕ on Who Owes What took it off this student's list
       const w = todoWords(b, o, name, ctx), site = todoSiteOf(b), same = items.find(it => it.site === site);
       const lines = w.lines.filter(Boolean);
-      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.div || b.gk || b.arena); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
-      items.push({ site, mine: !!(b.facts || b.mult || b.div || b.gk || b.arena), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
+      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
+      items.push({ site, mine: !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
     });
     out.set(name, items);
   });
@@ -223,7 +232,7 @@ function todoOrderOf(rows, rowName) {
   if (typeof data === 'string') { if (!data.trim()) return null; try { data = JSON.parse(data); } catch (e) { return null; } }
   if (!Array.isArray(data)) return null;
   const seen = new Set();
-  const keys = data.map(k => (typeof k === 'string' ? k.trim().slice(0, 60) : '')).filter(k => k && !seen.has(k) && seen.add(k));
+  const keys = data.map(k => (typeof k === 'string' ? todoSiteKey(k.trim().slice(0, 60)) : '')).filter(k => k && !seen.has(k) && seen.add(k));
   return keys.length ? keys.slice(0, 80) : null;
 }
 const todoOrderFrom = rows => todoOrderOf(rows, '~order');
