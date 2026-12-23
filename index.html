@@ -510,6 +510,7 @@ button.live-chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px;
 .owe-retry{border-color:#e67e22;background:rgba(230,126,34,.14);}
 .owe-working{border-color:#d4a017;background:rgba(212,160,23,.14);}
 .owe-none{border-style:dashed;}
+.owe-week{border-color:#3b82c4;background:rgba(59,130,196,.14);}
 .owe-done{font-size:.8rem;font-weight:800;color:var(--green);}
 .owe-chip-wrap{display:inline-flex;align-items:stretch;}
 .owe-chip-wrap .owe-chip{border-top-right-radius:0;border-bottom-right-radius:0;}
@@ -5048,6 +5049,7 @@ function oweParts(b, ctx) {
   if (b.div) return [{ key: DIV_ASSIGN_GAME, label: '📌 Assigned multi-digit division', games: [], div: true, done: name => !divItemsOf(name).some(a => !a.done) }];
   if (b.arena) return [{ key: OWE_ARENA_GAME, label: '🏟️ IXL Arena (from the IXL Finish List)', games: [], arena: true, done: name => !oweArenaOwed(name).length }];
   if (b.ixlt) return [{ key: OWE_IXLT_GAME, label: '📌 IXL: From Your Teacher (the lessons you picked for each student)', games: [], ixlt: true, done: name => !oweIxltOwed(name).length }];
+  if (b.lexia) return [{ key: 'lexia', label: `📗 Lexia (${OWE_LEXIA_UNITS} units a week)`, games: [], lexia: true, done: () => false }];
   if (b.gk) return [{ key: GK_ASSIGN_GAME, label: '📌 Assigned GK quizzes', games: [], gk: true, done: name => !gkAssignItemsOf(name).some(a => !a.done) }];
   const short = g => formShortLabel(b.label, g);
   const unit = UNIT_GATES.find(u => b.members.includes(u.practiceA));
@@ -5081,7 +5083,7 @@ function oweParts(b, ctx) {
 // 8 activities at all 6 levels (its levels came 12/9, the same merry-go-round), Parts of Speech HQ all 5 parts × Learn ·
 // Practice · Review. ☑️ What counts can still leave a part off.
 const OWE_UNTIL_DONE = new Set(['inference-practice', 'rad-practice', 'parts-of-speech']);
-const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || !!p.arena || !!p.ixlt || p.games.some(g => ctx.given.has(g));
+const oweGiven  = (p, ctx) => !!p.always || !!p.facts || !!p.gk || !!p.mult || !!p.div || !!p.arena || !!p.ixlt || !!p.lexia || p.games.some(g => ctx.given.has(g));
 const oweOn     = (p, ctx) => p.win !== false && oweGiven(p, ctx);   // counts by itself (inside the time, a classmate finished it)
 const oweCounts = (p, ctx) => (!!ctx.add && ctx.add.has(p.key)) || (oweOn(p, ctx) && !ctx.skip.has(p.key));
 
@@ -5171,6 +5173,17 @@ function oweIxlt(p, name, ctx) {
   if (!owed.length) return null;
   return { detail: owed.map(([k, , n]) => `${n ? `${n} ` : ''}${OWE_ARENA_SUBJECT[k]}`).join(', '), state: oweIxltState(owed) };
 }
+
+// 📗 LEXIA (12/23, Marcos: "let's add a lexia card and mention getting 20 units for the week"): the week's goal, on every student's
+// list. Lexia's units are not on the sheet, so it stays until ✕ (that student, that week); a Lexia week is Monday to Sunday, so it is
+// back on Monday. It is a goal, not missing work: "caught up" and "N of N students owe something" leave it out.
+const OWE_LEXIA_UNITS = 20;   // a short week's goal is lower (Marcos sets it), 0 = no Lexia card; the kids' site has Ava for 1 to 40
+const OWE_LEXIA_BLOCK = { fam: null, game: null, lexia: true, members: [], label: '📗 Lexia' };
+function oweWeekOf(now = new Date()) {   // this week's Monday, "2026-12-21"
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7), two = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+const oweLexia = (p, ctx) => (OWE_LEXIA_UNITS && oweCounts(p, ctx) ? { detail: `${OWE_LEXIA_UNITS} units this week`, state: 'week' } : null);
 function oweGk(p, name, ctx) {
   if (!oweCounts(p, ctx)) return null;
   const open = gkAssignItemsOf(name).filter(a => !a.done);
@@ -5267,6 +5280,7 @@ function oweOf(b, name, ctx) {
   if (parts[0].div) return oweDiv(parts[0], name, ctx);     // ➗ div.js
   if (parts[0].arena) return oweArena(parts[0], name, ctx); // 🏟️ the IXL Arena
   if (parts[0].ixlt) return oweIxlt(parts[0], name, ctx);   // 📌 IXL: From Your Teacher
+  if (parts[0].lexia) return oweLexia(parts[0], ctx);       // 📗 Lexia
   if (parts[0].unit) return oweUnit(parts, ctx, name);
   if (!b.fam) return oweSingle(parts[0], name, ctx);
   if (parts[0].leveled) return oweLeveled(parts, name, ctx);   // 12/9: every level, in the merry-go-round's order
@@ -5296,9 +5310,10 @@ const OWE_CLEAR_GAME = 'owe-clear';
 HIDDEN_GAMES.add(OWE_CLEAR_GAME);
 HOME_SKIP.add(OWE_CLEAR_GAME);
 const oweClearLocal = new Map();   // "<student>|<card>" → { form, at } changed on this page (the newest wins)
-const oweCardKey = b => (b.arena ? 'arena' : b.ixlt ? 'ixl-teacher' : b.facts ? 'facts' : b.mult ? 'mult' : b.div ? 'div' : b.gk ? 'gk' : b.fam ? `set:${b.fam}` : b.game);
-// what the chip said; the two IXL ones also carry their IXL update, so a new update that still owes it brings it back
-const oweClearPrint = (b, name, o) => o.detail + (b.arena || b.ixlt ? ` @${((b.arena ? oweArenaOf(name) : oweIxltOf(name)) || {}).asOf || ''}` : '');
+const oweCardKey = b => (b.arena ? 'arena' : b.ixlt ? 'ixl-teacher' : b.lexia ? 'lexia' : b.facts ? 'facts' : b.mult ? 'mult' : b.div ? 'div' : b.gk ? 'gk' : b.fam ? `set:${b.fam}` : b.game);
+// what the chip said; the two IXL ones also carry their IXL update, so a new update that still owes it brings it back;
+// Lexia's its week, so Monday brings it back
+const oweClearPrint = (b, name, o) => o.detail + (b.arena || b.ixlt ? ` @${((b.arena ? oweArenaOf(name) : oweIxltOf(name)) || {}).asOf || ''}` : b.lexia ? ` @${oweWeekOf()}` : '');
 function oweClears() {
   const newest = new Map();
   (dashData[OWE_CLEAR_GAME] || []).forEach(st => (st.sessions || []).forEach(s => {
@@ -5439,9 +5454,9 @@ function oweCtx(blocks) {
 }
 
 // Who Owes What's cards, in its order — the To-Do lists (todo.js) use these very blocks and this very rule (12/9: "They
-// should show the exact same things"): the 📌 assignments, every card, then 📌 IXL: From Your Teacher and the 🏟️ IXL Arena
+// should show the exact same things"): the 📌 assignments, every card, then 📗 Lexia, 📌 IXL: From Your Teacher and the 🏟️ IXL Arena
 function oweBlocksNow() {
-  return [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks(), OWE_IXLT_BLOCK, OWE_ARENA_BLOCK];
+  return [OWE_FACT_BLOCK, ...(MULT_ON() ? [OWE_MULT_BLOCK] : []), ...(DIV_ON() ? [OWE_DIV_BLOCK] : []), OWE_GK_BLOCK, ...oweAllBlocks(), OWE_LEXIA_BLOCK, OWE_IXLT_BLOCK, OWE_ARENA_BLOCK];
 }
 const oweListed = (blocks, ctx) => blocks.filter(b => b.inWindow !== false || ctx.partsOf(b).some(p => oweCounts(p, ctx)));   // inside the time, or a part added
 function renderOwed() {
@@ -5465,7 +5480,8 @@ function renderOwed() {
     const all = inOrder(listed.map(b => ({ b, o: oweOf(b, name, ctx) })).filter(x => x.o), name);
     return { name, owed: all.filter(x => !oweCleared(x.b, name, x.o, clears)), off: all.filter(x => oweCleared(x.b, name, x.o, clears)) };
   });
-  const owing = rows.filter(r => r.owed.length).length;
+  const owes = r => r.owed.some(x => !x.b.lexia);   // 📗 Lexia is the week's goal, not missing work
+  const owing = rows.filter(owes).length;
   const arenaTip = name => { const a = oweArenaOf(name); return `From the IXL Finish List${a && a.asOf ? ` (IXL update of ${a.asOf})` : ''} — the student's To-Do list says "Go to the Arena"`; };
   const ixltTip = name => { const a = oweIxltOf(name); return `The lessons you picked on IXL that are still open${a && a.asOf ? ` (read ${a.asOf})` : ''} — the student's To-Do list says "Click From your teacher"`; };
   const siteAttr = b => (typeof todoSiteOf === 'function' ? ` data-site="${escHtml(todoSiteOf(b))}"` : '');   // the To-Do list's site key
@@ -5474,22 +5490,22 @@ function renderOwed() {
   // a chip and its ✕ ("finished: take it off <name>'s list"); one taken off: faded, with ↶ Put back
   const xChip = (x, name) => `<span class="owe-chip-wrap">${chip(x, name)}<button type="button" class="owe-x" data-ref="${ref(x, name)}" title="Finished — take it off ${escHtml(first(name))}'s list" aria-label="Take ${escHtml(x.b.label)} off ${escHtml(first(name))}'s list">✕</button></span>`;
   const offChip = (x, name) => `<span class="owe-chip owe-off" title="You took this off ${escHtml(first(name))}'s list">✓ ${escHtml(x.b.label)} · taken off <button type="button" class="owe-back" data-ref="${ref(x, name)}">↶ Put back</button></span>`;
-  const chip = ({ b, o }, name) => `<button type="button" class="owe-chip owe-${o.state}"${siteAttr(b)} ${b.arena ? 'data-arena="1"' : b.ixlt ? 'data-ixlt="1"' : b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="${b.arena ? escHtml(arenaTip(name)) : b.ixlt ? escHtml(ixltTip(name)) : `Open ${escHtml(b.label)}`}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
+  const chip = ({ b, o }, name) => `<button type="button" class="owe-chip owe-${o.state}"${siteAttr(b)} ${b.arena ? 'data-arena="1"' : b.ixlt ? 'data-ixlt="1"' : b.lexia ? 'data-lexia="1"' : b.view ? `data-view="${escHtml(b.view)}"` : b.fam ? `data-fam="${escHtml(b.fam)}"` : `data-game="${escHtml(b.game)}"`} title="${b.arena ? escHtml(arenaTip(name)) : b.ixlt ? escHtml(ixltTip(name)) : b.lexia ? 'The Lexia goal for this week. Click the ✕ when this student reaches it; it is back on Monday.' : `Open ${escHtml(b.label)}`}">${escHtml(b.label)} · ${escHtml(o.detail)}</button>`;
   el.innerHTML =
     `<div class="owe-summary">${owing} of ${rows.length} students owe something · ${rows.length - owing} caught up · counting: ${listed.map(b => escHtml(b.label)).join(' · ')}` +
     `${factAssignError ? ' · ⚠️ the 📌 fact assignments could not be read' : ''}${gkAssignError ? ' · ⚠️ the 📌 GK quizzes could not be read' : ''}${MULT_ON() && multAssignError ? ' · ⚠️ the 📌 multi-digit multiplication could not be read' : ''}${DIV_ON() && divAssignError ? ' · ⚠️ the 📌 multi-digit division could not be read' : ''}</div>` +
-    `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span></div>` +
+    `<div class="owe-key"><span class="owe-key-chip owe-retry">↻ needs a retry</span><span class="owe-key-chip owe-working">… started, not finished</span><span class="owe-key-chip owe-next">next step</span><span class="owe-key-chip owe-none">not started</span><span class="owe-key-chip owe-week">goal for the week</span></div>` +
     owePickHtml(blocks, listed, ctx) + (typeof todoOrderPanelHtml === 'function' ? todoOrderPanelHtml() : '') +
     rows.map(r => `<div class="owe-row"><div class="owe-who"><button type="button" class="owe-name" data-profile="${escHtml(r.name)}">${escHtml(r.name)}</button>` +
       `${typeof todoKidBtnHtml === 'function' ? todoKidBtnHtml(r.name, r.owed.length) : ''}</div>` +   // ⬆️⬇️ this student's own order
       `<span class="owe-count">${r.owed.length ? `${r.owed.length} owed` : ''}</span>` +
-      `<div class="owe-chips">${r.owed.length ? r.owed.map(x => xChip(x, r.name)).join('') : '<span class="owe-done">✅ caught up</span>'}${r.off.map(x => offChip(x, r.name)).join('')}</div></div>` +
+      `<div class="owe-chips">${owes(r) ? '' : '<span class="owe-done">✅ caught up</span>'}${r.owed.map(x => xChip(x, r.name)).join('')}${r.off.map(x => offChip(x, r.name)).join('')}</div></div>` +
       (typeof todoKidPanelHtml === 'function' ? todoKidPanelHtml(r.name) : '')).join('');
 }
 
 document.addEventListener('click', e => {
   const c = e.target.closest('#oweList .owe-chip');
-  if (c && (c.dataset.arena || c.dataset.ixlt)) return;   // 🏟️ the IXL Arena, 📌 IXL: From Your Teacher: nothing on the dashboard to open
+  if (c && (c.dataset.arena || c.dataset.ixlt || c.dataset.lexia)) return;   // 🏟️ the IXL Arena, 📌 IXL: From Your Teacher, 📗 Lexia: nothing on the dashboard to open
   if (c && c.dataset.view) { toggleView(c.dataset.view); return; }
   if (c && c.dataset.fam) { toggleView('assignment'); familyChooserOpen = c.dataset.fam; renderAssignment(); return; }
   if (c && c.dataset.game) { familyChooserOpen = null; currentGame = c.dataset.game; toggleView('assignment'); return; }
@@ -13452,7 +13468,7 @@ function formatTime(s) {
 <script src="mult.js?v=f1047b09"></script>
 <script src="div.js?v=1a47c2a2"></script>
 <!-- 📋 My To-Do List (12/4): each student's Who Owes What list, sent to the todo-list tab for the kids' site -->
-<script src="todo.js?v=todo14-ag"></script>
+<script src="todo.js?v=todo15-lexia"></script>
 <!-- 📮 finished scores that did not save (12/21) -->
 <script src="lost.js?v=3b2c4b53"></script>
 </body>

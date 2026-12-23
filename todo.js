@@ -43,6 +43,7 @@ function todoSiteOf(b) {
   if (b.div) return 'multi-digit-division';   // 12/9: ➗ the 📌 division assignments, as on Who Owes What
   if (b.arena) return 'ixl-arena';
   if (b.ixlt) return 'ixl-teacher';   // 📌 12/23
+  if (b.lexia) return 'lexia';        // 📗 12/23
   if (b.gk) return 'gk-hub';
   const g = b.game || b.members[0] || '';
   // 12/8: Find The Proof uses Inference Practice's level code (it is in INFP_GAMES), but it is its own site
@@ -148,8 +149,9 @@ function todoWords(b, o, name, ctx) {
   // 📌 IXL: From Your Teacher: a line per subject with a lesson still open (no number: it changes the moment one is finished)
   if (b.ixlt) {
     const owed = oweIxltOwed(name);
-    return { lines: owed.map(([k]) => `Work on your ${OWE_ARENA_SUBJECT[k]} lessons.`), note: 'Sign in to IXL. Click From your teacher.', state: oweIxltState(owed) };
+    return { lines: owed.map(([k]) => `Finish all your ${OWE_ARENA_SUBJECT[k]} lessons.`), note: 'Sign in to IXL. Click From your teacher. Finish every lesson on that list.', state: oweIxltState(owed) };
   }
+  if (b.lexia) return { lines: [`Get ${OWE_LEXIA_UNITS} units this week.`], note: 'Sign in to ClassLink. Then click Lexia.' };
   if (b.gk) {
     const open = gkAssignItemsOf(name).filter(a => !a.done);
     return { lines: todoMore(open.map(a => todoQuiz(a.subject)), 3), note: '', state: open.some(gkStartedSince) ? 'working' : 'none' };
@@ -189,8 +191,8 @@ function todoLists() {
       if (!o || oweCleared(b, name, o, clears)) return;   // 12/9: ✕ on Who Owes What took it off this student's list
       const w = todoWords(b, o, name, ctx), site = todoSiteOf(b), same = items.find(it => it.site === site);
       const lines = w.lines.filter(Boolean);
-      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
-      items.push({ site, mine: !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
+      if (same) { same.lines = [...same.lines, ...lines].slice(0, 6); same.mine = same.mine || !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt || b.lexia); if (!same.note) same.note = w.note; if (!w.test) delete same.test; return; }
+      items.push({ site, mine: !!(b.facts || b.mult || b.div || b.gk || b.arena || b.ixlt || b.lexia), lines, state: w.state || o.state, note: w.note || '', ...(w.test ? { test: true } : {}) });
     });
     out.set(name, items);
   });
@@ -473,7 +475,8 @@ function todoShow(text, anyway) {
     el.append(' ', b);
   }
 }
-const todoCount = lists => [...lists.values()].reduce((n, items) => n + (Array.isArray(items) ? items.length : 0), 0);
+// the class's things, to notice most of them gone at once (📗 Lexia is on every list whatever was read, so it says nothing)
+const todoCount = lists => [...lists.values()].reduce((n, items) => n + (Array.isArray(items) ? items.filter(i => i.site !== 'lexia').length : 0), 0);
 async function todoSync() {
   if (todoBusy) return;
   const why = todoNotReady();
