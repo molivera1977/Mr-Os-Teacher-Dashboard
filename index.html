@@ -1144,12 +1144,16 @@ const ROSTER = [
   'Dock, Fakeem', 'Douglas, Isaac', 'Douglas, Iyana', 'Dumphrey, Christopher',
   'Flores, Kiara', 'Johnson, Destiny', 'Jones, Tahji',
   'Lawrence, Eric', 'Madero, Jovany', 'Pettway, Lanaura',
-  'Polanco Soriano, Thiara', 'Roberts, Robyn', 'Rodriguez-Jimenez, Marcos', 'Rojas, Alanie',
+  'Polanco Soriano, Thiara', 'Roberts, Robyn', 'Rojas, Alanie',
   'Sanchez Rodriguez, Johanelyz', 'Vega, Taishmara', 'Watts, Autumn',
   'Zelaya-Osorto, Nazareth', 'Mr. O (Teacher)'
 ];
 // Class counts and averages use students only — teacher test runs still show in the tables.
 const STUDENT_ROSTER = ROSTER.filter(n => n !== 'Mr. O (Teacher)');
+// A student who left the class (12/23): saved as "Last, First" but not on ROSTER. Their rows stay on the sheet; no page here
+// lists them (QPS, the Lab and Fact Fluency add anyone with saved work). Guests save as "First (Guest)" and still show.
+// The -assign tabs save "Last, First #1796368881169", so the name is read without its #number.
+const leftClass = n => { const who = String(n || '').replace(/ #-?\d+$/, ''); return /^[^,()|#]+, [^,()|#]+$/.test(who) && !ROSTER.includes(who); };
 
 // ⚠️ ASSIGNMENT ORDER — the assignment a student saved to most recently comes first (Marcos 11/11:
 // "shouldn't assignments organize themselves based on last time they were sent data?"), see
@@ -2106,7 +2110,7 @@ async function refreshData() {
     const res  = await fetch(`${SHEET_URL}?action=dashboard`, { cache: 'no-store' });
     const raw  = await res.json();
     dashData   = {};
-    Object.entries(raw).forEach(([k, v]) => { dashData[k.toLowerCase()] = v; });
+    Object.entries(raw).forEach(([k, v]) => { dashData[k.toLowerCase()] = Array.isArray(v) ? v.filter(s => !leftClass(s && s.name)) : v; });
     // "<game>_draft" tabs are autosaves of written answers still being typed — never an assignment
     Object.keys(dashData).forEach(k => { if (/_draft$/.test(k)) HIDDEN_GAMES.add(k); });
     Object.keys(dashData).forEach(k => { if (HIDDEN_GAME_PREFIXES.some(p => k.startsWith(p))) HIDDEN_GAMES.add(k); });
